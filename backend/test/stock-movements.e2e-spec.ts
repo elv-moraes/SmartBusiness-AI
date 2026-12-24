@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import type { Client } from 'pg';
+import {
+  connectTestRuntime,
+  createTenantFixtures,
+  type TenantFixtures,
+} from './support/tenant-fixtures';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -17,7 +22,6 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   let prisma: PrismaService;
   let service: StockMovementsService;
   let sql: Client;
-  let cleanup: Client;
   let a: string;
   let b: string;
   let catA: string;
@@ -30,44 +34,10 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   let manager: string;
   let employee: string;
   let baseline: StockMovement;
-  let fixtures = false;
+  let fixtures: TenantFixtures | undefined;
 
   beforeAll(async () => {
-    const runtime = process.env.DATABASE_URL;
-    const migration = process.env.MIGRATION_DATABASE_URL;
-    if (!runtime || !migration)
-      throw new Error(
-        'Local runtime and migration connections required for fixtures',
-      );
-    const urls = [new URL(runtime), new URL(migration)];
-    if (
-      urls.some(
-        (u) => !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname),
-      ) ||
-      urls[0].host !== urls[1].host ||
-      urls[0].pathname !== urls[1].pathname
-    )
-      throw new Error('Connections must target the same local database');
-    sql = new Client({ connectionString: runtime });
-    cleanup = new Client({ connectionString: migration });
-    await sql.connect();
-    await cleanup.connect();
-    expect(
-      (
-        await sql.query(
-          'SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user',
-        )
-      ).rows,
-    ).toEqual([
-      {
-        current_user: 'smartbusiness_app',
-        rolsuper: false,
-        rolbypassrls: false,
-      },
-    ]);
-    expect((await cleanup.query('SELECT current_user')).rows).toEqual([
-      { current_user: 'smartbusiness_migrate' },
-    ]);
+    sql = await connectTestRuntime();
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -87,9 +57,10 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
     ]);
   });
   beforeEach(async () => {
-    [a, b, catA, catB, productA, productB, actor] = Array.from(
-      { length: 7 },
-      () => randomUUID(),
+    fixtures = await createTenantFixtures();
+    ({ a, b } = fixtures);
+    [catA, catB, productA, productB, actor] = Array.from({ length: 5 }, () =>
+      randomUUID(),
     );
     const jwt = app.get(JwtService);
     const token = (companyId: string, role: string) =>
@@ -100,10 +71,6 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
     employee = token(a, 'EMPLOYEE');
     await sql.query('BEGIN');
     try {
-      await sql.query(
-        'INSERT INTO companies (id,name,updated_at) VALUES ($1,$3,now()),($2,$3,now())',
-        [a, b, 'Stock movement temporary fixture'],
-      );
       for (const [company, category, product] of [
         [a, catA, productA],
         [b, catB, productB],
@@ -121,7 +88,6 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
         );
       }
       await sql.query('COMMIT');
-      fixtures = true;
     } catch (error) {
       await sql.query('ROLLBACK');
       throw error;
@@ -138,59 +104,20 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
     });
   });
   afterEach(async () => {
-    if (!fixtures) return;
-    // Owner connection is used ONLY to remove this test's exact UUID tenants.
-    // Runtime privileges remain SELECT/INSERT on the immutable ledger.
-    await cleanup.query('BEGIN');
-    try {
-      await cleanup.query(
-        'DELETE FROM stock_movements WHERE company_id IN ($1,$2)',
-        [a, b],
-      );
-      await cleanup.query('DELETE FROM products WHERE company_id IN ($1,$2)', [
-        a,
-        b,
-      ]);
-      await cleanup.query(
-        'DELETE FROM categories WHERE company_id IN ($1,$2)',
-        [a, b],
-      );
-      await cleanup.query('DELETE FROM companies WHERE id IN ($1,$2)', [a, b]);
-      await cleanup.query('COMMIT');
-      fixtures = false;
-      expect(
-        (
-          await cleanup.query(
-            'SELECT id FROM stock_movements WHERE company_id IN ($1,$2)',
-            [a, b],
-          )
-        ).rows,
-      ).toEqual([]);
-      expect(
-        (
-          await cleanup.query('SELECT id FROM companies WHERE id IN ($1,$2)', [
-            a,
-            b,
-          ])
-        ).rows,
-      ).toEqual([]);
-    } catch (error) {
-      await cleanup.query('ROLLBACK');
-      throw error;
-    }
+    await fixtures?.cleanup();
+    fixtures = undefined;
   });
   afterAll(async () => {
     try {
       await app?.close();
     } finally {
       await sql?.end();
-      await cleanup?.end();
     }
   });
   function post(
     type: StockMovementType = StockMovementType.ENTRY,
     quantity = 3,
-    key = randomUUID(),
+    key: string = randomUUID(),
     token = owner,
     fields: Record<string, unknown> = {},
   ) {
@@ -225,7 +152,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
     quantity = 1,
     previous = 0,
     next = 1,
-    key = randomUUID(),
+    key: string = randomUUID(),
   ) {
     return sql.query(
       "INSERT INTO stock_movements (id,company_id,product_id,type,quantity,previous_quantity,new_quantity,idempotency_key,created_by_user_id) VALUES ($1,$2,$3,'ENTRY',$4,$5,$6,$7,$8)",
@@ -242,9 +169,8 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
         [],
       ),
     );
-    const fresh = new Client({ connectionString: process.env.DATABASE_URL });
+    const fresh = await connectTestRuntime();
     try {
-      await fresh.connect();
       expect(
         (await fresh.query('SELECT id FROM stock_movements')).rows,
       ).toEqual([]);

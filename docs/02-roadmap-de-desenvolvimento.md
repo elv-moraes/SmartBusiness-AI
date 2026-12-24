@@ -62,9 +62,9 @@ Este roadmap poderá ser atualizado conforme o projeto evoluir.
 
 - Modelo `Company`
 - Migration da tabela de empresas
-- DTOs de criação e atualização
-- Validação dos dados recebidos
-- CRUD completo de empresas
+- DTO de atualização e validação dos dados recebidos
+- Consulta da empresa autenticada em `GET /companies/me`
+- Atualização da própria empresa pelo OWNER em `PATCH /companies/me`
 - Testes unitários
 - Testes reais com PostgreSQL
 
@@ -124,8 +124,8 @@ Segurança:
 - ✅ RLS habilitado e validado localmente em `categories`, com quatro policies e testes automatizados de isolamento e CRUD HTTP
 - ✅ RLS habilitado e validado localmente em `products`, com FK composta para categoria da mesma empresa
 - ✅ RLS de `stock_movements`, ledger com apenas SELECT/INSERT para runtime
-- ⏳ Expansão de RLS às demais tabelas (RLS global ainda não concluído)
-- 🚧 Solução pré-tenant para login antes de RLS em `users`
+- ✅ RLS de `users` e `companies` com testes reais de PostgreSQL e HTTP
+- ✅ Login antes da identificação da empresa por função restrita ao e-mail de uma conta ativa
 
 Integridade e concorrência:
 
@@ -370,4 +370,6 @@ A etapa atual do Business AI é:
 
 > **Fase 3 — Catálogo e Estoque**
 
-Categories, Products e Movimentações manuais de Estoque estão implementados e validados localmente, com RLS. Products possui optimistic locking; movimentações usam saldo atômico e idempotência próprios. Concorrência/idempotência globais, Vendas/SALE e alertas permanecem pendentes. RLS em `users` depende da solução de login pré-tenant. Evidências: [Produtos](especificacoes/02-produtos.md), [Movimentações de Estoque](especificacoes/03-movimentacoes-de-estoque.md) e [RLS de estoque](banco-de-dados/04-rls-stock-movements.md).
+Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) completa a cobertura de RLS nas cinco tabelas de negócio atuais. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
+
+Continuam pendentes os alertas de estoque baixo, Vendas/SALE e a expansão dos controles de concorrência e idempotência para novos fluxos.

@@ -13,7 +13,8 @@
 - Produtos usa preços decimais em strings na API, vínculo composto com categoria, optimistic locking por version e desativação por isActive.
 - O saldo de produtos nasce em zero e não é editável pelo CRUD. Movimentações manuais de Estoque estão implementadas com ledger imutável para o runtime, RLS, transações atômicas e idempotência por empresa.
 - Movimentações usam ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN; não incrementam Product.version. Reenvios exigem Idempotency-Key e são serializados por trava transacional de empresa/chave.
-- RLS de users/login pré-tenant, Vendas/SALE, alertas de estoque e idempotência/concorrência globais continuam pendentes. Não avançar para Vendas sem tarefa explícita.
+- As cinco tabelas atuais de negócio usam RLS. A API acessa usuários e empresas no contexto da empresa autenticada. Somente o login busca uma conta ativa por e-mail pela função `public.auth_lookup_user_by_email(text)`.
+- Vendas/SALE, alertas de estoque e idempotência/concorrência globais continuam pendentes. Não avançar para Vendas sem tarefa explícita.
 
 ## Regras de Arquitetura e Segurança
 
@@ -26,7 +27,9 @@
 - Senhas devem permanecer protegidas com Argon2 e nunca ser retornadas pela API.
 - Aplicar rate limiting, especialmente em autenticação.
 - Configurar security headers e CORS explicitamente.
-- Estudar/implementar RLS no PostgreSQL de forma compatível e segura com Prisma e pool de conexões.
+- Manter os filtros explícitos por empresa e usar o mesmo `tx` de `withCompanyContext` em cada operação autenticada. Incluir RLS e privilégios mínimos nas novas tabelas multiempresa.
+- Em `users`, selecionar os campos públicos explicitamente. O runtime não tem leitura direta de `password_hash`. Nunca usar a função de login para consultas comuns.
+- Nos testes de integração, usar duas conexões no mesmo banco local. Reservar a conexão de migrations à criação e à limpeza de empresas temporárias e seus dados pelo helper de testes.
 - Nunca confiar apenas em filtros da aplicação para isolamento multiempresa quando houver uma proteção adicional viável no banco.
 - Segredos e variáveis de ambiente nunca devem ser exibidos, commitados ou adicionados ao código.
 - Preservar o `ValidationPipe` global e as validações por DTO.

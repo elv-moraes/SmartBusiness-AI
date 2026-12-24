@@ -19,7 +19,7 @@ describe('UsersService', () => {
     hash: jest.Mock;
   };
 
-  const prismaServiceMock = {
+  const tx = {
     company: {
       findUnique: jest.fn(),
     },
@@ -29,6 +29,13 @@ describe('UsersService', () => {
       findFirst: jest.fn(),
       update: jest.fn(),
     },
+  };
+
+  const prismaServiceMock = {
+    withCompanyContext: jest.fn(
+      (_companyId: string, callback: (client: typeof tx) => Promise<unknown>) =>
+        callback(tx),
+    ),
   };
 
   const companyId = '550e8400-e29b-41d4-a716-446655440000';
@@ -61,8 +68,18 @@ describe('UsersService', () => {
     service = module.get<UsersService>(UsersService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  afterEach(() => {
+    expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledTimes(1);
+    expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
+      companyId,
+      expect.any(Function),
+    );
+  });
+
+  it('cannot list users if the company is missing', async () => {
+    tx.company.findUnique.mockResolvedValue(null);
+    await expect(service.findAll(companyId)).rejects.toThrow(NotFoundException);
+    expect(tx.user.findMany).not.toHaveBeenCalled();
   });
 
   it('should create a user with a password hash', async () => {
@@ -74,12 +91,12 @@ describe('UsersService', () => {
       role: UserRole.OWNER,
     };
 
-    prismaServiceMock.company.findUnique.mockResolvedValue({
+    tx.company.findUnique.mockResolvedValue({
       id: companyId,
     });
 
     argon2Mock.hash.mockResolvedValue('hashed-password');
-    prismaServiceMock.user.create.mockResolvedValue(publicUser);
+    tx.user.create.mockResolvedValue(publicUser);
 
     await expect(service.create(dto)).resolves.toEqual(publicUser);
 
@@ -87,7 +104,7 @@ describe('UsersService', () => {
       type: argon2Mock.argon2id,
     });
 
-    expect(prismaServiceMock.user.create).toHaveBeenCalledWith({
+    expect(tx.user.create).toHaveBeenCalledWith({
       data: {
         companyId,
         name: dto.name,
@@ -109,7 +126,7 @@ describe('UsersService', () => {
   });
 
   it('should reject user creation when company does not exist', async () => {
-    prismaServiceMock.company.findUnique.mockResolvedValue(null);
+    tx.company.findUnique.mockResolvedValue(null);
 
     await expect(
       service.create({
@@ -120,18 +137,21 @@ describe('UsersService', () => {
       }),
     ).rejects.toThrow(NotFoundException);
 
-    expect(argon2Mock.hash).not.toHaveBeenCalled();
-    expect(prismaServiceMock.user.create).not.toHaveBeenCalled();
+    expect(tx.company.findUnique).toHaveBeenCalledWith({
+      where: { id: companyId },
+      select: { id: true },
+    });
+    expect(tx.user.create).not.toHaveBeenCalled();
   });
 
   it('should throw ConflictException for duplicated email', async () => {
-    prismaServiceMock.company.findUnique.mockResolvedValue({
+    tx.company.findUnique.mockResolvedValue({
       id: companyId,
     });
 
     argon2Mock.hash.mockResolvedValue('hashed-password');
 
-    prismaServiceMock.user.create.mockRejectedValue({
+    tx.user.create.mockRejectedValue({
       code: 'P2002',
     });
 
@@ -146,15 +166,15 @@ describe('UsersService', () => {
   });
 
   it('should list only users from the informed company', async () => {
-    prismaServiceMock.company.findUnique.mockResolvedValue({
+    tx.company.findUnique.mockResolvedValue({
       id: companyId,
     });
 
-    prismaServiceMock.user.findMany.mockResolvedValue([publicUser]);
+    tx.user.findMany.mockResolvedValue([publicUser]);
 
     await expect(service.findAll(companyId)).resolves.toEqual([publicUser]);
 
-    expect(prismaServiceMock.user.findMany).toHaveBeenCalledWith({
+    expect(tx.user.findMany).toHaveBeenCalledWith({
       where: {
         companyId,
       },
@@ -175,13 +195,13 @@ describe('UsersService', () => {
   });
 
   it('should throw NotFoundException when user does not exist', async () => {
-    prismaServiceMock.user.findFirst.mockResolvedValue(null);
+    tx.user.findFirst.mockResolvedValue(null);
 
     await expect(service.findOne(userId, companyId)).rejects.toThrow(
       NotFoundException,
     );
 
-    expect(prismaServiceMock.user.findFirst).toHaveBeenCalledWith({
+    expect(tx.user.findFirst).toHaveBeenCalledWith({
       where: {
         id: userId,
         companyId,
@@ -200,7 +220,6 @@ describe('UsersService', () => {
   });
 
   it('should hash a new password when updating a user', async () => {
-    prismaServiceMock.user.findFirst.mockResolvedValue(publicUser);
     argon2Mock.hash.mockResolvedValue('new-password-hash');
 
     const updatedUser = {
@@ -208,7 +227,7 @@ describe('UsersService', () => {
       name: 'Usuário Atualizado',
     };
 
-    prismaServiceMock.user.update.mockResolvedValue(updatedUser);
+    tx.user.update.mockResolvedValue(updatedUser);
 
     await expect(
       service.update(userId, companyId, {
@@ -217,9 +236,11 @@ describe('UsersService', () => {
       }),
     ).resolves.toEqual(updatedUser);
 
-    expect(prismaServiceMock.user.update).toHaveBeenCalledWith({
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
+    expect(tx.user.update).toHaveBeenCalledWith({
       where: {
         id: userId,
+        companyId,
       },
       data: {
         name: 'Usuário Atualizado',
@@ -239,22 +260,22 @@ describe('UsersService', () => {
   });
 
   it('should deactivate the user instead of deleting it', async () => {
-    prismaServiceMock.user.findFirst.mockResolvedValue(publicUser);
-
     const inactiveUser = {
       ...publicUser,
       isActive: false,
     };
 
-    prismaServiceMock.user.update.mockResolvedValue(inactiveUser);
+    tx.user.update.mockResolvedValue(inactiveUser);
 
     await expect(service.remove(userId, companyId)).resolves.toEqual(
       inactiveUser,
     );
 
-    expect(prismaServiceMock.user.update).toHaveBeenCalledWith({
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
+    expect(tx.user.update).toHaveBeenCalledWith({
       where: {
         id: userId,
+        companyId,
       },
       data: {
         isActive: false,
@@ -270,5 +291,40 @@ describe('UsersService', () => {
         updatedAt: true,
       },
     });
+  });
+
+  it.each(['update', 'remove'])(
+    'returns 404 for missing or foreign rows on %s',
+    async (method) => {
+      tx.user.update.mockRejectedValue({ code: 'P2025' });
+      const result =
+        method === 'update'
+          ? service.update(userId, companyId, { name: 'Update' })
+          : service.remove(userId, companyId);
+      await expect(result).rejects.toThrow(NotFoundException);
+      expect(tx.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: userId, companyId } }),
+      );
+    },
+  );
+
+  it('returns 409 for duplicate e-mails on update', async () => {
+    tx.user.update.mockRejectedValue({ code: 'P2002' });
+    await expect(
+      service.update(userId, companyId, { email: publicUser.email }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('does not forward companyId or passwordHash from an update payload', async () => {
+    const payload = {
+      name: 'Test',
+      companyId: 'other',
+      passwordHash: 'ignored',
+    };
+    tx.user.update.mockResolvedValue(publicUser);
+    await service.update(userId, companyId, payload);
+    expect(tx.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: 'Test' } }),
+    );
   });
 });

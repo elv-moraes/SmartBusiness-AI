@@ -1,123 +1,86 @@
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from './prisma.service';
+import { PrismaService, type PrismaTransactionClient } from './prisma.service';
 
 describe('PrismaService', () => {
   const companyId = '550e8400-e29b-41d4-a716-446655440000';
-
-  const configServiceMock = {
-    getOrThrow: jest.fn().mockReturnValue('postgresql://localhost/test'),
-  } as unknown as ConfigService;
-
-  let service: PrismaService;
-  let txMock: {
-    $queryRaw: jest.Mock;
+  const queryRaw = jest.fn();
+  const txMock: Pick<PrismaTransactionClient, '$queryRaw'> = {
+    $queryRaw: queryRaw,
   };
+  let service: PrismaService;
+  let transaction: jest.SpyInstance;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-
-    service = new PrismaService(configServiceMock);
-    txMock = {
-      $queryRaw: jest.fn().mockResolvedValue([
-        {
-          set_config: companyId,
-        },
-      ]),
-    };
+    service = new PrismaService(
+      new ConfigService({ DATABASE_URL: 'postgresql://localhost/test' }),
+    );
+    queryRaw.mockReset().mockResolvedValue([{ set_config: companyId }]);
+    transaction = jest
+      .spyOn(service, '$transaction')
+      .mockImplementation((handler) =>
+        handler(txMock as PrismaTransactionClient),
+      );
   });
 
-  it('should open an interactive transaction and return the callback result', async () => {
+  it('opens an interactive transaction and returns the callback result', async () => {
     const result = { ok: true };
     const callback = jest.fn().mockResolvedValue(result);
-    const transactionSpy = jest
-      .spyOn(service, '$transaction')
-      .mockImplementation((handler: never) => {
-        return (handler as (tx: typeof txMock) => Promise<typeof result>)(
-          txMock,
-        );
-      });
-
     await expect(
       service.withCompanyContext(companyId, callback),
     ).resolves.toEqual(result);
-
-    expect(transactionSpy).toHaveBeenCalledTimes(1);
+    expect(transaction).toHaveBeenCalledTimes(1);
     expect(callback).toHaveBeenCalledWith(txMock);
   });
 
-  it('should configure app.company_id locally before running the callback query', async () => {
-    const calls: string[] = [];
-    txMock.$queryRaw.mockImplementation(() => {
-      calls.push('set_config');
-      return Promise.resolve([
-        {
-          set_config: companyId,
-        },
-      ]);
-    });
-    const callback = jest.fn().mockImplementation(() => {
-      calls.push('callback');
-      return Promise.resolve('done');
-    });
-    jest.spyOn(service, '$transaction').mockImplementation((handler) => {
-      return (handler as (tx: typeof txMock) => Promise<string>)(txMock);
-    });
-
+  it('configures app.company_id before running the callback', async () => {
+    const callback = jest.fn().mockResolvedValue('done');
     await expect(service.withCompanyContext(companyId, callback)).resolves.toBe(
       'done',
     );
-
-    expect(calls).toEqual(['set_config', 'callback']);
+    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      callback.mock.invocationCallOrder[0],
+    );
   });
 
-  it('should use a tagged, parameterized set_config call with transaction-local scope', async () => {
-    jest.spyOn(service, '$transaction').mockImplementation((handler) => {
-      return (handler as (tx: typeof txMock) => Promise<void>)(txMock);
-    });
-
+  it('uses a tagged, parameterized set_config call with transaction-local scope', async () => {
     await service.withCompanyContext(companyId, () =>
       Promise.resolve(undefined),
     );
-
-    expect(txMock.$queryRaw).toHaveBeenCalledTimes(1);
-
-    const [strings, parameterizedCompanyId] = txMock.$queryRaw.mock
-      .calls[0] as [TemplateStringsArray, string];
-
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    const [strings, parameterizedCompanyId] = queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
     expect(Array.from(strings).join('?')).toBe(
       "SELECT set_config('app.company_id', ?, true)",
     );
     expect(parameterizedCompanyId).toBe(companyId);
   });
 
-  it('should pass the same TransactionClient to set_config and callback', async () => {
-    let transactionClientSeenByTransaction: typeof txMock | undefined;
-    const callback = jest.fn().mockResolvedValue('ok');
-
-    jest.spyOn(service, '$transaction').mockImplementation((handler) => {
-      transactionClientSeenByTransaction = txMock;
-      return (handler as (tx: typeof txMock) => Promise<string>)(txMock);
+  it('passes the same TransactionClient to set_config and the callback', async () => {
+    await service.withCompanyContext(companyId, (tx) => {
+      expect(tx).toBe(txMock);
+      expect(queryRaw.mock.contexts[0]).toBe(tx);
+      return Promise.resolve();
     });
-
-    await service.withCompanyContext(companyId, callback);
-
-    expect(txMock.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith(transactionClientSeenByTransaction);
   });
 
-  it('should propagate callback errors through the Prisma transaction', async () => {
-    const error = new Error('callback failed');
-    const transactionSpy = jest
-      .spyOn(service, '$transaction')
-      .mockImplementation((handler) => {
-        return (handler as (tx: typeof txMock) => Promise<never>)(txMock);
-      });
+  it('never runs business queries if context setup fails', async () => {
+    const error = new Error('set_config failed');
+    const callback = jest.fn();
+    queryRaw.mockRejectedValueOnce(error);
+    await expect(service.withCompanyContext(companyId, callback)).rejects.toBe(
+      error,
+    );
+    expect(callback).not.toHaveBeenCalled();
+  });
 
+  it('propagates callback errors through the transaction', async () => {
+    const error = new Error('callback failed');
     await expect(
       service.withCompanyContext(companyId, () => Promise.reject(error)),
-    ).rejects.toThrow(error);
-
-    expect(transactionSpy).toHaveBeenCalledTimes(1);
-    expect(txMock.$queryRaw).toHaveBeenCalledTimes(1);
+    ).rejects.toBe(error);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
   });
 });
