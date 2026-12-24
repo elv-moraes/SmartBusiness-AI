@@ -1,58 +1,42 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateCompanyDto } from './dto/create-company.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 
 @Injectable()
 export class CompaniesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(createCompanyDto: CreateCompanyDto) {
-    return this.prisma.company.create({
-      data: createCompanyDto,
+  findOne(companyId: string) {
+    return this.prisma.withCompanyContext(companyId, async (tx) => {
+      const company = await tx.company.findUnique({ where: { id: companyId } });
+      if (!company) throw new NotFoundException('Empresa não encontrada.');
+      return company;
     });
   }
 
-  findAll() {
-    return this.prisma.company.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
-  }
-
-  async findOne(id: string) {
-    const company = await this.prisma.company.findUnique({
-      where: {
-        id,
-      },
-    });
-
-    if (!company) {
-      throw new NotFoundException('Empresa não encontrada.');
+  async update(companyId: string, dto: UpdateCompanyDto) {
+    try {
+      return await this.prisma.withCompanyContext(companyId, (tx) =>
+        tx.company.update({
+          where: { id: companyId },
+          data: {
+            name: dto.name,
+            document: dto.document,
+            email: dto.email,
+            phone: dto.phone,
+          },
+        }),
+      );
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException('Empresa não encontrada.');
+      }
+      throw error;
     }
-
-    return company;
-  }
-
-  async update(id: string, updateCompanyDto: UpdateCompanyDto) {
-    await this.findOne(id);
-
-    return this.prisma.company.update({
-      where: {
-        id,
-      },
-      data: updateCompanyDto,
-    });
-  }
-
-  async remove(id: string) {
-    await this.findOne(id);
-
-    return this.prisma.company.delete({
-      where: {
-        id,
-      },
-    });
   }
 }

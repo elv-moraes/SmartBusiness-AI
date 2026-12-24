@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import type { Client } from 'pg';
+import {
+  connectTestRuntime,
+  createTenantFixtures,
+  type TenantFixtures,
+} from './support/tenant-fixtures';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,8 +15,8 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('Categories RLS (local PostgreSQL)', () => {
-  const companyA = randomUUID();
-  const companyB = randomUUID();
+  let companyA: string;
+  let companyB: string;
   const categoryA = randomUUID();
   const categoryB = randomUUID();
   let app: INestApplication<App>;
@@ -19,32 +24,10 @@ describe('Categories RLS (local PostgreSQL)', () => {
   let sql: Client;
   let tokenA: string;
   let tokenB: string;
-  let fixturesCreated = false;
+  let fixtures: TenantFixtures | undefined;
 
   beforeAll(async () => {
-    const url = process.env.DATABASE_URL;
-    if (
-      !url ||
-      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
-    ) {
-      throw new Error('RLS integration tests require a local DATABASE_URL');
-    }
-    sql = new Client({ connectionString: url });
-    await sql.connect();
-    const identity = await sql.query<{
-      current_user: string;
-      rolbypassrls: boolean;
-      rolsuper: boolean;
-    }>(
-      'SELECT current_user, rolbypassrls, rolsuper FROM pg_roles WHERE rolname = current_user',
-    );
-    expect(identity.rows).toEqual([
-      {
-        current_user: 'smartbusiness_app',
-        rolbypassrls: false,
-        rolsuper: false,
-      },
-    ]);
+    sql = await connectTestRuntime();
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -58,6 +41,11 @@ describe('Categories RLS (local PostgreSQL)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    expect(await prisma.$queryRaw`SELECT current_user`).toEqual([
+      { current_user: 'smartbusiness_app' },
+    ]);
+    fixtures = await createTenantFixtures();
+    ({ a: companyA, b: companyB } = fixtures);
     const jwt = app.get(JwtService);
     tokenA = jwt.sign({
       sub: randomUUID(),
@@ -71,10 +59,6 @@ describe('Categories RLS (local PostgreSQL)', () => {
     });
     await sql.query('BEGIN');
     try {
-      await sql.query(
-        'INSERT INTO companies (id, name, updated_at) VALUES ($1, $3, now()), ($2, $3, now())',
-        [companyA, companyB, 'RLS temporary fixture'],
-      );
       for (const [company, category] of [
         [companyA, categoryA],
         [companyB, categoryB],
@@ -88,7 +72,6 @@ describe('Categories RLS (local PostgreSQL)', () => {
         );
       }
       await sql.query('COMMIT');
-      fixturesCreated = true;
     } catch (error) {
       await sql.query('ROLLBACK');
       throw error;
@@ -97,32 +80,7 @@ describe('Categories RLS (local PostgreSQL)', () => {
 
   afterAll(async () => {
     try {
-      if (fixturesCreated) {
-        await sql.query('BEGIN');
-        try {
-          for (const company of [companyA, companyB]) {
-            await sql.query("SELECT set_config('app.company_id', $1, true)", [
-              company,
-            ]);
-            await sql.query('DELETE FROM categories WHERE company_id = $1', [
-              company,
-            ]);
-          }
-          await sql.query('DELETE FROM companies WHERE id IN ($1, $2)', [
-            companyA,
-            companyB,
-          ]);
-          await sql.query('COMMIT');
-          const remaining = await sql.query(
-            'SELECT id FROM companies WHERE id IN ($1, $2)',
-            [companyA, companyB],
-          );
-          expect(remaining.rows).toEqual([]);
-        } catch (error) {
-          await sql.query('ROLLBACK');
-          throw error;
-        }
-      }
+      await fixtures?.cleanup();
     } finally {
       await app?.close();
       await sql?.end();
@@ -200,9 +158,8 @@ describe('Categories RLS (local PostgreSQL)', () => {
       expect((await sql.query('SELECT id FROM categories')).rows).toEqual([]),
     );
     // Also prove a genuinely fresh connection, before any set_config call.
-    const fresh = new Client({ connectionString: process.env.DATABASE_URL });
+    const fresh = await connectTestRuntime();
     try {
-      await fresh.connect();
       expect((await fresh.query('SELECT id FROM categories')).rows).toEqual([]);
     } finally {
       await fresh.end();

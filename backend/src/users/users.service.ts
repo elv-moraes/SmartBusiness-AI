@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { PrismaService } from '../prisma/prisma.service';
+import {
+  PrismaService,
+  type PrismaTransactionClient,
+} from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
@@ -23,134 +26,93 @@ export class UsersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(createUserDto: CreateUserDto & { companyId: string }) {
-    const { password, ...userData } = createUserDto;
-
-    await this.ensureCompanyExists(userData.companyId);
-
-    const passwordHash = await argon2.hash(password, {
-      type: argon2.argon2id,
-    });
-
+  async create(dto: CreateUserDto & { companyId: string }) {
+    const { companyId, name, email, role, password } = dto;
+    // Keep password hashing outside the interactive transaction.
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     try {
-      return await this.prisma.user.create({
-        data: {
-          ...userData,
-          passwordHash,
-        },
-        select: this.publicUserSelect,
+      return await this.prisma.withCompanyContext(companyId, async (tx) => {
+        await this.ensureCompanyExists(tx, companyId);
+        return tx.user.create({
+          data: { companyId, name, email, role, passwordHash },
+          select: this.publicUserSelect,
+        });
       });
     } catch (error: unknown) {
       this.handlePrismaError(error);
     }
   }
 
-  async findAll(companyId: string) {
-    await this.ensureCompanyExists(companyId);
-
-    return this.prisma.user.findMany({
-      where: {
-        companyId,
-      },
-      select: this.publicUserSelect,
-      orderBy: {
-        createdAt: 'desc',
-      },
+  findAll(companyId: string) {
+    return this.prisma.withCompanyContext(companyId, async (tx) => {
+      await this.ensureCompanyExists(tx, companyId);
+      return tx.user.findMany({
+        where: { companyId },
+        select: this.publicUserSelect,
+        orderBy: { createdAt: 'desc' },
+      });
     });
   }
 
-  async findOne(id: string, companyId: string) {
-    const user = await this.prisma.user.findFirst({
-      where: {
-        id,
-        companyId,
-      },
-      select: this.publicUserSelect,
+  findOne(id: string, companyId: string) {
+    return this.prisma.withCompanyContext(companyId, async (tx) => {
+      const user = await tx.user.findFirst({
+        where: { id, companyId },
+        select: this.publicUserSelect,
+      });
+      if (!user) throw new NotFoundException('Usuário não encontrado.');
+      return user;
     });
-
-    if (!user) {
-      throw new NotFoundException('Usuário não encontrado.');
-    }
-
-    return user;
   }
 
-  async update(id: string, companyId: string, updateUserDto: UpdateUserDto) {
-    await this.findOne(id, companyId);
-
-    const { password, ...userData } = updateUserDto;
-
+  async update(id: string, companyId: string, dto: UpdateUserDto) {
+    const { name, email, role, isActive, password } = dto;
     const passwordHash = password
-      ? await argon2.hash(password, {
-          type: argon2.argon2id,
-        })
+      ? await argon2.hash(password, { type: argon2.argon2id })
       : undefined;
 
     try {
-      return await this.prisma.user.update({
-        where: {
-          id,
-        },
-        data: {
-          ...userData,
-          ...(passwordHash ? { passwordHash } : {}),
-        },
-        select: this.publicUserSelect,
-      });
+      return await this.prisma.withCompanyContext(companyId, (tx) =>
+        tx.user.update({
+          where: { id, companyId },
+          data: { name, email, role, isActive, passwordHash },
+          select: this.publicUserSelect,
+        }),
+      );
     } catch (error: unknown) {
       this.handlePrismaError(error);
     }
   }
 
-  async remove(id: string, companyId: string) {
-    await this.findOne(id, companyId);
-
-    return this.prisma.user.update({
-      where: {
-        id,
-      },
-      data: {
-        isActive: false,
-      },
-      select: this.publicUserSelect,
-    });
+  remove(id: string, companyId: string) {
+    return this.update(id, companyId, { isActive: false });
   }
 
-  private async ensureCompanyExists(companyId: string) {
-    const company = await this.prisma.company.findUnique({
-      where: {
-        id: companyId,
-      },
-      select: {
-        id: true,
-      },
+  private async ensureCompanyExists(
+    tx: PrismaTransactionClient,
+    companyId: string,
+  ) {
+    const company = await tx.company.findUnique({
+      where: { id: companyId },
+      select: { id: true },
     });
-
-    if (!company) {
-      throw new NotFoundException('Empresa não encontrada.');
-    }
+    if (!company) throw new NotFoundException('Empresa não encontrada.');
   }
 
   private handlePrismaError(error: unknown): never {
-    if (this.hasPrismaErrorCode(error, 'P2002')) {
-      throw new ConflictException(
-        'Já existe um usuário cadastrado com este e-mail.',
-      );
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      if (error.code === 'P2002') {
+        throw new ConflictException(
+          'Já existe um usuário cadastrado com este e-mail.',
+        );
+      }
+      if (error.code === 'P2003') {
+        throw new NotFoundException('Empresa não encontrada.');
+      }
+      if (error.code === 'P2025') {
+        throw new NotFoundException('Usuário não encontrado.');
+      }
     }
-
-    if (this.hasPrismaErrorCode(error, 'P2003')) {
-      throw new NotFoundException('Empresa não encontrada.');
-    }
-
     throw error;
-  }
-
-  private hasPrismaErrorCode(error: unknown, code: string): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code?: unknown }).code === code
-    );
   }
 }

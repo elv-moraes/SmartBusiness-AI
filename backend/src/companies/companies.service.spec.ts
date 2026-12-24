@@ -1,83 +1,73 @@
 import { NotFoundException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompaniesService } from './companies.service';
 
 describe('CompaniesService', () => {
   let service: CompaniesService;
-
-  const prismaServiceMock = {
-    company: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-    },
-  };
+  const companyId = '550e8400-e29b-41d4-a716-446655440000';
+  const company = { id: companyId, name: 'Empresa Teste' };
+  const tx = { company: { findUnique: jest.fn(), update: jest.fn() } };
+  const withCompanyContext = jest.fn(
+    (_companyId: string, callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+  );
 
   beforeEach(async () => {
     jest.clearAllMocks();
-
-    const module: TestingModule = await Test.createTestingModule({
+    const module = await Test.createTestingModule({
       providers: [
         CompaniesService,
-        {
-          provide: PrismaService,
-          useValue: prismaServiceMock,
-        },
+        { provide: PrismaService, useValue: { withCompanyContext } },
       ],
     }).compile();
-
-    service = module.get<CompaniesService>(CompaniesService);
+    service = module.get(CompaniesService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  afterEach(() => {
+    expect(withCompanyContext).toHaveBeenCalledTimes(1);
+    expect(withCompanyContext).toHaveBeenCalledWith(
+      companyId,
+      expect.any(Function),
+    );
   });
 
-  it('should create a company', async () => {
-    const dto = {
-      name: 'Empresa Teste',
-      email: 'teste@empresa.com',
-    };
-
-    const company = {
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      name: dto.name,
-      document: null,
-      email: dto.email,
-      phone: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    prismaServiceMock.company.create.mockResolvedValue(company);
-
-    await expect(service.create(dto)).resolves.toEqual(company);
-
-    expect(prismaServiceMock.company.create).toHaveBeenCalledWith({
-      data: dto,
+  it('looks up only the authenticated company using tx', async () => {
+    tx.company.findUnique.mockResolvedValue(company);
+    await expect(service.findOne(companyId)).resolves.toEqual(company);
+    expect(tx.company.findUnique).toHaveBeenCalledWith({
+      where: { id: companyId },
     });
   });
 
-  it('should list companies ordered by creation date', async () => {
-    prismaServiceMock.company.findMany.mockResolvedValue([]);
+  it('returns 404 when the company is not visible', async () => {
+    tx.company.findUnique.mockResolvedValue(null);
+    await expect(service.findOne(companyId)).rejects.toThrow(NotFoundException);
+  });
 
-    await expect(service.findAll()).resolves.toEqual([]);
-
-    expect(prismaServiceMock.company.findMany).toHaveBeenCalledWith({
-      orderBy: {
-        createdAt: 'desc',
-      },
+  it('updates the authenticated company in one statement, ignoring an injected id', async () => {
+    const dto = { name: company.name, id: 'other-company' };
+    tx.company.update.mockResolvedValue(company);
+    await expect(service.update(companyId, dto)).resolves.toEqual(company);
+    expect(tx.company.findUnique).not.toHaveBeenCalled();
+    expect(tx.company.update).toHaveBeenCalledWith({
+      where: { id: companyId },
+      data: { name: company.name },
     });
   });
 
-  it('should throw NotFoundException when company does not exist', async () => {
-    prismaServiceMock.company.findUnique.mockResolvedValue(null);
+  it('returns 404 for a missing company on update', async () => {
+    tx.company.update.mockRejectedValue({ code: 'P2025' });
+    await expect(service.update(companyId, { name: 'Test' })).rejects.toThrow(
+      NotFoundException,
+    );
+  });
 
-    await expect(
-      service.findOne('550e8400-e29b-41d4-a716-446655440000'),
-    ).rejects.toThrow(NotFoundException);
+  it('propagates unexpected errors', async () => {
+    const failure = new Error('database failure');
+    tx.company.update.mockRejectedValue(failure);
+    await expect(service.update(companyId, { name: 'Test' })).rejects.toBe(
+      failure,
+    );
   });
 });
