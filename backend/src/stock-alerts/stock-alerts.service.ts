@@ -6,6 +6,10 @@ import {
   type StockAlertStatus,
 } from './dto/list-stock-alerts.dto';
 
+function alertStatus(stockQuantity: number): StockAlertStatus {
+  return stockQuantity === 0 ? 'OUT_OF_STOCK' : 'LOW_STOCK';
+}
+
 @Injectable()
 export class StockAlertsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,9 +53,7 @@ export class StockAlertsService {
             productId: id,
             ...product,
             shortfall: product.minimumStock - product.stockQuantity,
-            status: (product.stockQuantity === 0
-              ? 'OUT_OF_STOCK'
-              : 'LOW_STOCK') satisfies StockAlertStatus,
+            status: alertStatus(product.stockQuantity),
           })),
           meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };

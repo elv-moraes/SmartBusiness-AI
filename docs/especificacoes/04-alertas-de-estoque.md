@@ -18,6 +18,8 @@ Proprietários e gerentes definem `minimumStock` no [cadastro ou edição do pro
 
 `GET /stock-alerts` permite consulta para `OWNER`, `MANAGER` e `EMPLOYEE` autenticados. A empresa vem do JWT. A API aplica o filtro explícito de empresa e as políticas de [RLS dos produtos](../banco-de-dados/03-rls-products.md).
 
+O controle de autenticação é compartilhado pelas rotas protegidas. A API aceita uma única credencial `Bearer` no cabeçalho `Authorization`. Antes da consulta, verifica a assinatura e a validade do token, exige os UUIDs do usuário (`sub`) e da empresa (`companyId`), um perfil reconhecido (`role`) e a expiração (`exp`). Um token incompleto ou inválido recebe `401` antes de abrir a transação.
+
 | Parâmetro opcional | Valores aceitos | Padrão |
 | --- | --- | --- |
 | `status` | `LOW_STOCK` ou `OUT_OF_STOCK` | Ambos |
@@ -49,8 +51,9 @@ Exemplo de resposta para `GET /stock-alerts?status=LOW_STOCK&limit=10` quando h�
 
 A lista começa pelos saldos mais baixos. Nome e ID, em ordem crescente, resolvem empates. O código interno pode ser `null`. O total considera todos os itens que passaram pelos filtros, inclusive quando a página solicitada está vazia.
 
-- Sem resultados, a resposta é `200`, com `data` vazio e totais zerados. O mesmo vale para uma categoria inexistente ou de outra empresa.
-- Parâmetros inválidos ou desconhecidos, inclusive `companyId`, retornam `400`. Uma requisição sem autenticação válida retorna `401`.
+- Se nenhum produto corresponde aos filtros, a resposta é `200`, com `data` vazio e totais zerados. O mesmo vale para uma categoria inexistente ou de outra empresa.
+- Uma página além da última também retorna `200` com `data` vazio, mas conserva os totais dos filtros.
+- Parâmetros inválidos ou desconhecidos, inclusive `companyId`, retornam `400`.
 
 ## Quando a lista muda
 

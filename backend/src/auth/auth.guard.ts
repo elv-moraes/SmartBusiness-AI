@@ -5,9 +5,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Request } from 'express';
-import { AuthenticatedRequest } from './authenticated-request.interface';
-import { JwtPayload } from './jwt-payload.interface';
+import { isEnum, isUUID } from 'class-validator';
+import type { Request } from 'express';
+import { UserRole } from '../generated/prisma/enums';
+import type { AuthenticatedRequest } from './authenticated-request.interface';
+import type { JwtPayload } from './jwt-payload.interface';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -22,20 +24,26 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Token de acesso não informado.');
     }
 
-    try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+    const payload = await this.jwtService
+      .verifyAsync<JwtPayload>(token)
+      .catch(() => null);
 
-      request.user = payload;
-    } catch {
+    // Verify the application claims before any tenant context is opened.
+    if (
+      !payload ||
+      !isUUID(payload.sub) ||
+      !isUUID(payload.companyId) ||
+      !isEnum(payload.role, UserRole) ||
+      !Number.isSafeInteger(payload.exp)
+    ) {
       throw new UnauthorizedException('Token de acesso inválido ou expirado.');
     }
 
+    request.user = payload;
     return true;
   }
 
   private extractTokenFromHeader(request: Request): string | undefined {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
-
-    return type === 'Bearer' ? token : undefined;
+    return request.headers.authorization?.match(/^Bearer +(\S+)$/i)?.[1];
   }
 }
