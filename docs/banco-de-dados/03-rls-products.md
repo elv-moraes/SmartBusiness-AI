@@ -79,4 +79,4 @@ npm.cmd run build
 
 Resultados: format/validate aprovados, seis migrations aplicadas, lint sem erros/avisos, 118 testes unitários + 35 E2E/integração aprovados, build aprovado. O executor E2E mantém --experimental-vm-modules, com aviso experimental do Node já conhecido.
 
-RLS global não concluído: users/login pré-tenant permanecem pendentes. Os resultados deste documento registram o rollout original de Products. O rollout posterior de estoque auditável está em [RLS de movimentações](04-rls-stock-movements.md).
+Os resultados registram a entrega original de Produtos. As etapas seguintes estão em [RLS de movimentações](04-rls-stock-movements.md) e [RLS de usuários e empresas](05-rls-usuarios-empresas.md). A preparação e a remoção das empresas temporárias usam a conexão de migrations.

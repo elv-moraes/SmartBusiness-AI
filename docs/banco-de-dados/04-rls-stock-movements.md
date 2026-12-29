@@ -30,9 +30,9 @@ Imutabilidade é garantida contra o runtime; o owner continua privilegiado sem F
 
 ## Testes e fixtures
 
-Todos os testes de comportamento usam smartbusiness_app real, inclusive Prisma. A conexão MIGRATION_DATABASE_URL é utilizada somente no teardown para remover fixtures próprias, porque conceder DELETE ao runtime enfraqueceria o ledger. URLs de testes devem apontar ao mesmo banco local, roles são conferidas e nenhum segredo é impresso.
+Todos os testes de comportamento usam smartbusiness_app real, inclusive Prisma. O helper de testes usa `MIGRATION_DATABASE_URL` para criar empresas temporárias e limpar os registros dessas empresas. URLs de testes devem apontar ao mesmo banco local, roles são conferidas e nenhum segredo é impresso.
 
-Cada teste cria duas empresas e produtos com UUIDs exclusivos. A limpeza owner usa somente esses IDs, dentro de transação, na ordem ledger → products → categories → companies. Não altera dados estáveis nem privilégios. SQL de tentativas negativas usa rollback. Zero fixtures remanescentes na auditoria. Encerramento abrupto do processo pode impedir teardown; identificar explicitamente os IDs antes de uma eventual limpeza manual.
+Cada teste cria duas empresas e produtos com UUIDs exclusivos. A limpeza owner usa somente esses IDs, dentro de transação, na ordem ledger → products → categories → users → companies. Não altera dados estáveis nem privilégios. SQL de tentativas negativas usa rollback. Zero fixtures remanescentes na auditoria. Encerramento abrupto do processo pode impedir teardown; identificar explicitamente os IDs antes de uma eventual limpeza manual.
 
 Rollback de domínio é testado provocando falha real de tamanho de nota no INSERT, após a atualização do saldo, sem mock de banco/RLS. Outro teste insere o movimento e força rollback da transação completa. Idempotência e saídas concorrentes são verificadas por saldo final, número de registros e cadeia dos saldos. [Resultados dos 23 itens](../especificacoes/03-movimentacoes-de-estoque.md).
 
@@ -55,4 +55,4 @@ npm.cmd run build
 
 Resultados: 180 unitários + 64 E2E/integração = 244 aprovados; lint sem erros/avisos; build aprovado. Apenas aviso experimental de VM Modules já existente.
 
-RLS global, users/login pré-tenant, Vendas e idempotência/concorrência globais permanecem pendentes.
+A etapa de [RLS de usuários e empresas](05-rls-usuarios-empresas.md) cobriu o login. Vendas e idempotência/concorrência globais permanecem pendentes.

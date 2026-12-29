@@ -4,10 +4,11 @@ import {
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateCompanyDto {
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(2)
   @MaxLength(120)
@@ -16,15 +17,15 @@ export class UpdateCompanyDto {
   @IsOptional()
   @IsString()
   @MaxLength(30)
-  document?: string;
+  document?: string | null;
 
   @IsOptional()
   @IsEmail()
   @MaxLength(120)
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(30)
-  phone?: string;
+  phone?: string | null;
 }

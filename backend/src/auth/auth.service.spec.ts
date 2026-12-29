@@ -7,6 +7,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 
 jest.mock('argon2', () => ({
+  argon2id: 2,
+  hash: jest.fn(),
   verify: jest.fn(),
 }));
 
@@ -14,13 +16,12 @@ describe('AuthService', () => {
   let service: AuthService;
 
   const argon2Mock = argon2 as unknown as {
+    hash: jest.Mock;
     verify: jest.Mock;
   };
 
   const prismaServiceMock = {
-    user: {
-      findUnique: jest.fn(),
-    },
+    $queryRaw: jest.fn(),
   };
 
   const jwtServiceMock = {
@@ -34,7 +35,6 @@ describe('AuthService', () => {
     email: 'usuario@empresa.com',
     passwordHash: 'hashed-password',
     role: UserRole.OWNER,
-    isActive: true,
   };
 
   beforeEach(async () => {
@@ -62,13 +62,13 @@ describe('AuthService', () => {
   });
 
   it('should login an active user with valid credentials', async () => {
-    prismaServiceMock.user.findUnique.mockResolvedValue(user);
+    prismaServiceMock.$queryRaw.mockResolvedValue([user]);
     argon2Mock.verify.mockResolvedValue(true);
     jwtServiceMock.signAsync.mockResolvedValue('jwt-token');
 
     await expect(
       service.login({
-        email: 'usuario@empresa.com',
+        email: '  USUARIO@EMPRESA.COM ',
         password: 'SenhaTeste123!',
       }),
     ).resolves.toEqual({
@@ -82,6 +82,16 @@ describe('AuthService', () => {
       },
     });
 
+    expect(prismaServiceMock.$queryRaw).toHaveBeenCalledTimes(1);
+    const [sql, email] = prismaServiceMock.$queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(sql.join('?')).toContain(
+      'public.auth_lookup_user_by_email(?::text)',
+    );
+    expect(email).toBe(user.email);
+    expect(argon2Mock.hash).not.toHaveBeenCalled();
     expect(argon2Mock.verify).toHaveBeenCalledWith(
       user.passwordHash,
       'SenhaTeste123!',
@@ -94,39 +104,29 @@ describe('AuthService', () => {
     });
   });
 
-  it('should reject login when user does not exist', async () => {
-    prismaServiceMock.user.findUnique.mockResolvedValue(null);
+  it('rejects a missing or inactive user without signing a token', async () => {
+    prismaServiceMock.$queryRaw.mockResolvedValue([]);
 
     await expect(
-      service.login({
-        email: 'inexistente@empresa.com',
-        password: 'SenhaTeste123!',
-      }),
-    ).rejects.toThrow(UnauthorizedException);
+      service.login({ email: user.email, password: 'SenhaTeste123!' }),
+    ).rejects.toThrow('E-mail ou senha inválidos.');
 
+    expect(argon2Mock.hash).toHaveBeenCalledTimes(1);
     expect(argon2Mock.verify).not.toHaveBeenCalled();
     expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
   });
 
-  it('should reject login when user is inactive', async () => {
-    prismaServiceMock.user.findUnique.mockResolvedValue({
-      ...user,
-      isActive: false,
-    });
-
+  it('propagates lookup failures without falling back to a user query', async () => {
+    const error = new Error('Lookup unavailable');
+    prismaServiceMock.$queryRaw.mockRejectedValue(error);
     await expect(
-      service.login({
-        email: user.email,
-        password: 'SenhaTeste123!',
-      }),
-    ).rejects.toThrow(UnauthorizedException);
-
-    expect(argon2Mock.verify).not.toHaveBeenCalled();
+      service.login({ email: user.email, password: 'SenhaTeste123!' }),
+    ).rejects.toBe(error);
     expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
   });
 
   it('should reject login when password is incorrect', async () => {
-    prismaServiceMock.user.findUnique.mockResolvedValue(user);
+    prismaServiceMock.$queryRaw.mockResolvedValue([user]);
     argon2Mock.verify.mockResolvedValue(false);
 
     await expect(

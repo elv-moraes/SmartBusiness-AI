@@ -124,22 +124,14 @@ Decisões:
 
 - `companyId` continua vindo do usuário autenticado.
 - Services continuam filtrando dados por `companyId`.
-- RLS será uma segunda barreira de proteção no PostgreSQL, não um substituto dos filtros da aplicação.
-- O primeiro rollout de RLS foi habilitado e validado no PostgreSQL local somente em `public.categories`.
-- As quatro policies (`categories_select`, `categories_insert`, `categories_update`, `categories_delete`) são direcionadas exclusivamente a `smartbusiness_app`.
-- `ENABLE ROW LEVEL SECURITY` está ativo; `FORCE ROW LEVEL SECURITY` permanece desabilitado. O runtime, que não é owner e não possui bypass, está submetido ao RLS.
-- O runtime da API não deve ser owner das tabelas protegidas e deve permanecer com `BYPASSRLS=false`.
-- O contexto de empresa para RLS será obtido de `app.company_id`, definido dentro da transação.
-- As policies devem usar a forma defensiva `NULLIF(current_setting('app.company_id', true), '')::uuid`.
-- A ausência de contexto deve resultar em comportamento fail closed.
-- A implementação deve considerar corretamente Prisma, transações e pool de conexões.
-- `users` exige tratamento especial, porque o login ocorre antes de existir `companyId` autenticado.
-- A solução definitiva de login pré-tenant será implementada antes de habilitar RLS em `users`.
-- Não implementar uma solução de RLS insegura apenas para cumprir a decisão.
+- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products` e `stock_movements`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
+- O runtime não é proprietário das tabelas, não é superusuário e não tem `BYPASSRLS`. O proprietário continua privilegiado porque `FORCE ROW LEVEL SECURITY` fica desabilitado.
+- Em `companies`, compara-se `id` ao contexto da transação. Nas demais tabelas, compara-se `company_id`. A expressão `NULLIF(current_setting('app.company_id', true), '')::uuid` nega acesso quando o contexto falta ou está vazio.
+- A cobertura inclui as cinco tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
 
 ## 10.1. Contexto transacional multiempresa
 
-O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa usado pelo RLS de `categories`.
+O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas cinco tabelas.
 
 Decisões:
 
@@ -150,9 +142,8 @@ Decisões:
 - Todas as queries protegidas por esse padrão devem usar o mesmo `TransactionClient` recebido no callback.
 - O `companyId` não deve ser armazenado como estado mutável no `PrismaService`.
 - Os filtros explícitos por `companyId` continuam existindo na aplicação.
-- RLS em `categories` é uma segunda barreira, não substituto dos filtros da aplicação.
 
-O rollout local e os testes automatizados estão registrados em [RLS de categorias](banco-de-dados/02-rls-categories.md). Ausência de contexto (inclusive valor vazio após reutilização de conexão) é fail closed. RLS em `users` continua pendente do fluxo seguro de login pré-tenant.
+O PostgreSQL aplica também as regras de acesso por linha. O backend continua responsável por obter a empresa do JWT e aplicar as permissões do usuário. O teste de [RLS de categorias](banco-de-dados/02-rls-categories.md) inaugurou esse padrão.
 
 ## 10.2. Separação entre runtime e migrations
 
@@ -168,12 +159,12 @@ Os privilégios do PostgreSQL foram separados entre runtime HTTP e execução de
 - Usa `NOBYPASSRLS`.
 - Não possui `CREATE` no schema `public`.
 - Não possui `TRUNCATE`, `REFERENCES` ou `TRIGGER`.
-- Possui `SELECT`, `INSERT`, `UPDATE` e `DELETE` somente nas tabelas de aplicação necessárias.
+- O acesso varia por tabela e por coluna. Em `users`, a API seleciona os campos públicos e desativa contas por atualização. Em `companies`, pode consultar a própria empresa e atualizar os campos editáveis.
 - Não possui acesso a `_prisma_migrations`.
 
 `smartbusiness_migrate`:
 
-- Usado somente pelo Prisma CLI/migrations.
+- Usado pelo Prisma CLI e, em testes locais, para preparar e remover dados temporários com UUIDs próprios.
 - É owner do banco e dos objetos gerenciados pelo Prisma.
 - Controla `_prisma_migrations`.
 - Possui `CREATEDB` permitido no ambiente local/dev por causa de eventual shadow database.
@@ -197,7 +188,7 @@ Objetos futuros criados por `smartbusiness_migrate` no schema `public` devem rec
 
 Decisões:
 
-- Tabelas futuras recebem `SELECT`, `INSERT`, `UPDATE` e `DELETE` para `smartbusiness_app`.
+- Os privilégios padrão de novas tabelas incluem `SELECT`, `INSERT`, `UPDATE` e `DELETE`. A migration deve revogar o excesso e instalar as políticas antes de liberar o acesso.
 - Sequences futuras recebem `USAGE` e `SELECT` para `smartbusiness_app`.
 - Não conceder `CREATE`, `TRUNCATE`, `REFERENCES` ou `TRIGGER` por default ao runtime.
 
@@ -207,7 +198,13 @@ Products está protegido por RLS com o mesmo contexto transacional de Categories
 
 O rollout usa duas migrations. A estrutural revoga DML do runtime na nova tabela; a seguinte instala RLS/policies e concede apenas SELECT/INSERT/UPDATE/DELETE na mesma transação. Assim, falhar entre migrations não expõe a tabela sem RLS. Atributos Git preservam os bytes dos arquivos SQL para evitar divergência de checksum causada por `core.autocrlf`.
 
-RLS global permanece incompleto; `users` e login pré-tenant continuam pendentes. Detalhes: [RLS de produtos](banco-de-dados/03-rls-products.md).
+O [registro de RLS de produtos](banco-de-dados/03-rls-products.md) detalha a implementação.
+
+## 10.6. Autenticação antes do contexto de empresa
+
+Antes de emitir o JWT, o backend ainda não conhece a empresa. `AuthService` consulta apenas `public.auth_lookup_user_by_email(text)` por e-mail normalizado e parametrizado. A função `SECURITY DEFINER` executa uma consulta estática como `smartbusiness_migrate` e retorna até uma conta ativa. O NestJS verifica a senha com Argon2 e emite o JWT. A resposta nunca inclui o hash.
+
+O acesso direto a `users.password_hash` por SELECT está revogado para a aplicação. O acesso via função continua sensível e restrito ao fluxo de autenticação. A [documentação de usuários e empresas](banco-de-dados/05-rls-usuarios-empresas.md) detalha permissões, instalação e limites.
 
 ---
 
@@ -261,7 +258,7 @@ Idempotência usa chave única `(companyId, idempotencyKey)` e `pg_advisory_xact
 
 Comando comparado: productId (UUID normalizado), type, quantity e note com trim/vazio convertido para null. Mesmo comando retorna a movimentação original; diferença retorna 409. O autor original é preservado mesmo quando outro usuário autorizado repete o comando. Erros não reservam chave nem deixam saldo parcial. A constraint única é uma proteção adicional; a trava não substitui RLS, unicidade ou transação.
 
-Ledger possui apenas SELECT/INSERT para runtime e duas policies correspondentes, sem FORCE/PUBLIC/bypass. FK composta garante o tenant de Product. A conexão owner é usada somente nas migrations e no teardown restrito de fixtures, nunca em operações de domínio. `createdByUserId` registra JWT/sub, sem FK para users para preservar a autoria histórica e não alterar o fluxo de usuários/login. A imutabilidade declarada é para runtime; o owner permanece privilegiado.
+Ledger possui apenas SELECT/INSERT para runtime e duas policies correspondentes, sem FORCE/PUBLIC/bypass. FK composta garante o tenant de Product. A conexão do proprietário fica restrita a migrations e à preparação e limpeza de dados temporários de testes. `createdByUserId` registra JWT/sub, sem FK para users para preservar a autoria histórica e não alterar o fluxo de usuários/login. A imutabilidade declarada é para runtime; o owner permanece privilegiado.
 
 Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. SALE não existe neste enum nem na API. Produto inativo continua passível de correção de estoque: isActive não é usado como regra adicional de bloqueio neste escopo. Isso não habilita venda de produto inativo.
 

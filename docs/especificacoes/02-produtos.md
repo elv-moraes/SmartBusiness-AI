@@ -85,4 +85,4 @@ FK composta, unicidade, CHECKs e RLS estão descritos em [Banco e RLS de Product
 
 118 testes unitários em 16 suítes e 35 E2E/integração em 3 suítes: 153 aprovados. Incluem testes existentes de Categories/RLS, ProductsService/Controller, DTOs e cenários A–O no PostgreSQL real. E2E também passou com ordem aleatória (seed 20261101). Lint sem erros/avisos e build aprovado.
 
-Os resultados acima registram o rollout original de Products. Movimentações manuais de Estoque foram implementadas posteriormente (Issue #3). RLS de users/login pré-tenant, Vendas e idempotência global continuam pendentes.
+Os resultados acima registram o rollout original de Products. Movimentações manuais de Estoque foram implementadas posteriormente (Issue #3). A [Issue #5](../banco-de-dados/05-rls-usuarios-empresas.md) cobre usuários, empresas e login. Vendas e idempotência global continuam pendentes.

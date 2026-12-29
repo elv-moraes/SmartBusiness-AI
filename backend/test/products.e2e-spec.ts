@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import type { Client } from 'pg';
+import {
+  connectTestRuntime,
+  createTenantFixtures,
+  type TenantFixtures,
+} from './support/tenant-fixtures';
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -37,27 +42,10 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
   let ownerB: string;
   let employee: string;
   let manager: string;
-  let fixtures = false;
+  let fixtures: TenantFixtures | undefined;
 
   beforeAll(async () => {
-    const url = process.env.DATABASE_URL;
-    if (
-      !url ||
-      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
-    )
-      throw new Error('Local DATABASE_URL required');
-    sql = new Client({ connectionString: url });
-    await sql.connect();
-    const identity = await sql.query(
-      'SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user',
-    );
-    expect(identity.rows).toEqual([
-      {
-        current_user: 'smartbusiness_app',
-        rolsuper: false,
-        rolbypassrls: false,
-      },
-    ]);
+    sql = await connectTestRuntime();
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -77,9 +65,9 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
-    [a, b, catA, catB, prodA, prodB] = Array.from({ length: 6 }, () =>
-      randomUUID(),
-    );
+    fixtures = await createTenantFixtures();
+    ({ a, b } = fixtures);
+    [catA, catB, prodA, prodB] = Array.from({ length: 4 }, () => randomUUID());
     const jwt = app.get(JwtService);
     const token = (companyId: string, role: string) =>
       jwt.sign({ sub: randomUUID(), companyId, role });
@@ -89,10 +77,6 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
     manager = token(a, 'MANAGER');
     await sql.query('BEGIN');
     try {
-      await sql.query(
-        'INSERT INTO companies (id,name,updated_at) VALUES ($1,$3,now()),($2,$3,now())',
-        [a, b, 'Products temporary fixture'],
-      );
       for (const [company, category, product] of [
         [a, catA, prodA],
         [b, catB, prodB],
@@ -110,7 +94,6 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
         );
       }
       await sql.query('COMMIT');
-      fixtures = true;
     } catch (error) {
       await sql.query('ROLLBACK');
       throw error;
@@ -118,33 +101,8 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
   });
 
   afterEach(async () => {
-    if (!fixtures) return;
-    await sql.query('BEGIN');
-    try {
-      for (const company of [a, b]) {
-        await sql.query("SELECT set_config('app.company_id',$1,true)", [
-          company,
-        ]);
-        await sql.query('DELETE FROM products WHERE company_id=$1', [company]);
-        await sql.query('DELETE FROM categories WHERE company_id=$1', [
-          company,
-        ]);
-      }
-      await sql.query('DELETE FROM companies WHERE id IN ($1,$2)', [a, b]);
-      await sql.query('COMMIT');
-      fixtures = false;
-      expect(
-        (
-          await sql.query('SELECT id FROM companies WHERE id IN ($1,$2)', [
-            a,
-            b,
-          ])
-        ).rows,
-      ).toEqual([]);
-    } catch (error) {
-      await sql.query('ROLLBACK');
-      throw error;
-    }
+    await fixtures?.cleanup();
+    fixtures = undefined;
   });
   afterAll(async () => {
     try {
@@ -249,9 +207,8 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
     await rollback('', async () =>
       expect((await sql.query('SELECT id FROM products')).rows).toEqual([]),
     );
-    const fresh = new Client({ connectionString: process.env.DATABASE_URL });
+    const fresh = await connectTestRuntime();
     try {
-      await fresh.connect();
       expect((await fresh.query('SELECT id FROM products')).rows).toEqual([]);
     } finally {
       await fresh.end();

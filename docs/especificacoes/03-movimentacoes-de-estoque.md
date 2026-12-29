@@ -80,4 +80,4 @@ As mensagens de domínio não expõem SQL/Prisma. Paginação por offset não co
 
 Também há testes de constraints, limite INTEGER, header ausente, campos forjados e limpeza. [Migrations, RLS e reprodução](../banco-de-dados/04-rls-stock-movements.md).
 
-Pendentes: Vendas/SALE, alertas, RLS de users/login pré-tenant e idempotência/concorrência globais. O serviço de estoque está exportado pelo módulo para futura integração autorizada; nenhum fluxo de Vendas foi implementado.
+Continuam pendentes Vendas/SALE, alertas e idempotência/concorrência globais. O serviço de estoque está exportado pelo módulo para futura integração autorizada; nenhum fluxo de Vendas foi implementado.

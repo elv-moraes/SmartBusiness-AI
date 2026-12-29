@@ -74,4 +74,4 @@ O script E2E habilita `--experimental-vm-modules`, necessário para os imports d
 
 ## Pendências
 
-RLS global não está concluído. `users` permanece pendente porque login ocorre antes de existir companyId autenticado. Nenhuma expansão para Products, mudança de arquitetura de autenticação ou alteração de produção faz parte deste rollout.
+Este documento registra a entrega original de categorias. A etapa de [usuários, empresas e login](05-rls-usuarios-empresas.md) completou a cobertura do núcleo atual e passou a usar a conexão de migrations para criar e remover as empresas temporárias.

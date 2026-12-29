@@ -1,8 +1,14 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
+import type { User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
+
+type LoginUser = Pick<
+  User,
+  'id' | 'companyId' | 'name' | 'email' | 'passwordHash' | 'role'
+>;
 
 @Injectable()
 export class AuthService {
@@ -12,22 +18,16 @@ export class AuthService {
   ) {}
 
   async login(loginDto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: {
-        email: loginDto.email,
-      },
-      select: {
-        id: true,
-        companyId: true,
-        name: true,
-        email: true,
-        passwordHash: true,
-        role: true,
-        isActive: true,
-      },
-    });
+    const email = loginDto.email.trim().toLowerCase();
+    const [user] = await this.prisma.$queryRaw<LoginUser[]>`
+      SELECT id, company_id AS "companyId", name, email,
+             password_hash AS "passwordHash", role::text AS role
+      FROM public.auth_lookup_user_by_email(${email}::text)
+    `;
 
-    if (!user || !user.isActive) {
+    if (!user) {
+      // Keep Argon2 work on both failure paths without a stored dummy secret.
+      await argon2.hash(loginDto.password, { type: argon2.argon2id });
       throw new UnauthorizedException('E-mail ou senha inválidos.');
     }
 

@@ -3,10 +3,10 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
-  IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { UserRole } from '../../generated/prisma/enums';
 
@@ -19,30 +19,30 @@ function normalizeEmail({ value }: { value: unknown }): unknown {
 }
 
 export class UpdateUserDto {
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @Transform(trimString)
   @IsString()
   @MinLength(2)
   @MaxLength(120)
   name?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @Transform(normalizeEmail)
   @IsEmail()
   @MaxLength(120)
   email?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(8)
   @MaxLength(128)
   password?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsEnum(UserRole)
   role?: UserRole;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
 }
