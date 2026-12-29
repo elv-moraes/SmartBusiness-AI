@@ -1,6 +1,6 @@
 # Isolamento de usuários, empresas e login
 
-A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) completa a cobertura de RLS nas cinco tabelas de negócio atuais. A [migração 20261223000000](../../backend/prisma/migrations/20261223000000_tenant_rls_auth/migration.sql) configura o login, as políticas e as permissões em uma transação. Nenhuma coluna ou linha de negócio precisa ser alterada.
+A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) completou o isolamento das cinco tabelas de negócio existentes à época. [Vendas](06-rls-vendas.md) acrescentou outras três. A [migração 20261223000000](../../backend/prisma/migrations/20261223000000_tenant_rls_auth/migration.sql) configura o login, as políticas e as permissões em uma transação. Nenhuma coluna ou linha de negócio precisa ser alterada.
 
 ## Como a API identifica a empresa
 

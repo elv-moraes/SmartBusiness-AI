@@ -80,21 +80,28 @@ describe('User and company RLS (local PostgreSQL)', () => {
     };
   }
 
-  it('confirms all five current tenant tables use RLS and a separate owner', async () => {
+  it('confirms all current tenant tables use RLS and a separate owner', async () => {
     const tables = await sql.query(`
       SELECT relname, pg_get_userbyid(relowner) AS owner, relrowsecurity, relforcerowsecurity
       FROM pg_class WHERE relnamespace = 'public'::regnamespace
         AND relkind IN ('r','p') AND relname <> '_prisma_migrations' ORDER BY relname
     `);
     expect(tables.rows).toEqual(
-      ['categories', 'companies', 'products', 'stock_movements', 'users'].map(
-        (relname) => ({
-          relname,
-          owner: 'smartbusiness_migrate',
-          relrowsecurity: true,
-          relforcerowsecurity: false,
-        }),
-      ),
+      [
+        'categories',
+        'companies',
+        'products',
+        'sale_cancellations',
+        'sale_items',
+        'sales',
+        'stock_movements',
+        'users',
+      ].map((relname) => ({
+        relname,
+        owner: 'smartbusiness_migrate',
+        relrowsecurity: true,
+        relforcerowsecurity: false,
+      })),
     );
     const privileges = await sql.query(`
       SELECT rolcreatedb, rolcreaterole, rolreplication,

@@ -1,0 +1,95 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import type { PrismaService } from '../prisma/prisma.service';
+import type { StockMovementsService } from '../stock-movements/stock-movements.service';
+import { ListSalesDto } from './dto/sale.dto';
+import { SalesService } from './sales.service';
+
+describe('Sales transactions', () => {
+  const tx = {
+    $queryRaw: jest.fn(),
+    sale: {
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
+    },
+    saleItem: { createMany: jest.fn() },
+  };
+  const withCompanyContext = jest.fn();
+  const stock = { recordSaleMovements: jest.fn() };
+  const service = new SalesService(
+    { withCompanyContext } as unknown as PrismaService,
+    stock as unknown as StockMovementsService,
+  );
+  beforeEach(() => {
+    jest.resetAllMocks();
+    withCompanyContext.mockImplementation(
+      (_company: string, callback: (t: typeof tx) => unknown) => callback(tx),
+    );
+  });
+  it('locks the command, locks scoped products and propagates failure from the same transaction', async () => {
+    const error = new Error('ledger failed');
+    const items = [{ productId: 'item', quantity: 1 }];
+    tx.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'item', active: true, price: '1.23', name: 'Item' },
+      ]);
+    tx.sale.create.mockResolvedValue({ id: 'sale' });
+    stock.recordSaleMovements.mockRejectedValue(error);
+    await expect(
+      service.create('tenant', 'actor', 'key', { items }),
+    ).rejects.toBe(error);
+    expect(withCompanyContext).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.sale.findFirst.mock.invocationCallOrder[0],
+    );
+    expect(tx.sale.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { companyId: 'tenant', idempotencyKey: 'key' },
+      }),
+    );
+    expect(stock.recordSaleMovements).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      'actor',
+      'sale',
+      'SALE',
+      items,
+    );
+  });
+  it('scopes details by company', async () => {
+    await expect(service.findOne('tenant', 'id')).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(tx.sale.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { companyId: 'tenant', id: 'id' } }),
+    );
+  });
+  it('rejects an inverted interval before opening the transaction', () => {
+    expect(() =>
+      service.findAll('tenant', {
+        page: 1,
+        limit: 20,
+        startDate: '2026-01-02T00:00:00Z',
+        endDate: '2026-01-01T00:00:00Z',
+      }),
+    ).toThrow(BadRequestException);
+    expect(withCompanyContext).not.toHaveBeenCalled();
+  });
+  it('uses one snapshot for results and count', async () => {
+    tx.sale.findMany.mockResolvedValue([]);
+    tx.sale.count.mockResolvedValue(0);
+    await expect(
+      service.findAll('tenant', new ListSalesDto()),
+    ).resolves.toEqual({
+      data: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+    });
+    expect(withCompanyContext).toHaveBeenCalledWith(
+      'tenant',
+      expect.any(Function),
+      { isolationLevel: 'RepeatableRead' },
+    );
+  });
+});

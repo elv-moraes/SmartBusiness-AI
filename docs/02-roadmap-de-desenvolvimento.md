@@ -140,8 +140,8 @@ Segurança:
 Integridade e concorrência:
 
 - ✅ Optimistic locking no CRUD de Products (`version`, atualização atômica e conflito 409); expansão às demais operações continua pendente
-- ✅ Transações e atualizações atômicas para movimentações manuais de estoque; Vendas permanece pendente
-- ✅ Idempotência por empresa/chave nas movimentações manuais; idempotência global e integrações permanecem pendentes
+- ✅ Transações e atualizações atômicas para estoque, vendas de produtos e devoluções no cancelamento
+- ✅ Idempotência por empresa e operação nas movimentações manuais, vendas e cancelamentos
 - ✅ Histórico imutável de movimentações manuais de estoque
 - ⏳ Automações e integrações futuras usando os mesmos serviços de domínio e validações
 
@@ -167,7 +167,7 @@ Implementado e validado localmente: preços decimais, código interno único por
 - Saldo atualizado atomicamente junto com o histórico
 - Idempotência, proteção contra saldo negativo e testes concorrentes
 - Proibição de sobrescrita de saldo pelo CRUD de Products
-- ⏳ Saída por venda/SALE: futura implementação no domínio de Vendas
+- ✅ Saída por venda (`SALE`) e retorno confirmado no cancelamento (`SALE_RETURN`)
 
 Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) concluído e validado localmente. Contrato e evidências: [Movimentações de Estoque](especificacoes/03-movimentacoes-de-estoque.md).
 
@@ -208,17 +208,13 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 # Fase 5 — Vendas
 
-## 12. Vendas e itens da venda ⏳
+## 12. Vendas e itens da venda 🚧
 
-- Registro de vendas
-- Inclusão de produtos e serviços com baixa de estoque apenas para itens físicos
-- Quantidade vendida
-- Preço no momento da venda
-- Descontos
-- Total da venda
-- Baixa automática de estoque apenas para itens físicos que ainda não tiveram saída registrada no atendimento
-- Cancelamento controlado
-- Histórico completo
+- ✅ [Venda direta de produtos](especificacoes/05-vendas.md) com preço e nome preservados, quantidade, desconto fixo e total
+- ✅ Baixa automática e histórico por item em uma única transação
+- ✅ Cancelamento integral com motivo, autor e reposição somente dos itens devolvidos
+- ✅ Consulta por situação, produto e período, isolamento por empresa e proteção contra reenvios
+- ⏳ Inclusão de serviços e vínculo com atendimentos, sem duplicar saídas físicas já registradas
 
 ## 13. Pagamentos ⏳
 
@@ -406,8 +402,8 @@ Atividades:
 
 A API já indica os produtos com estoque baixo ou esgotado. A pendência de alertas nesta fase cobre o envio automático de avisos e a apresentação no painel.
 
-> **Fase 3 — Catálogo e Estoque**
+> **Fase 5 — Primeiro fluxo de vendas de produtos**
 
-Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) completa a cobertura de RLS nas cinco tabelas de negócio atuais. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
+Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
 
-Continuam pendentes os alertas de estoque baixo, Vendas/SALE e a expansão dos controles de concorrência e idempotência para novos fluxos.
+A venda direta de produtos foi antecipada por depender apenas do catálogo e do estoque. A Fase 4 continua aberta. Serviços, consumo em atendimentos, pagamentos e integração com o financeiro permanecem pendentes.

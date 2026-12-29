@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
-  IsEnum,
+  IsIn,
   IsInt,
   IsString,
   IsUUID,
@@ -11,6 +11,14 @@ import {
 } from 'class-validator';
 import { StockMovementType } from '../../generated/prisma/enums';
 
+export const manualTypes: StockMovementType[] = [
+  StockMovementType.ENTRY,
+  StockMovementType.ADJUSTMENT_IN,
+  StockMovementType.ADJUSTMENT_OUT,
+  StockMovementType.LOSS,
+  StockMovementType.RETURN,
+];
+
 export function normalizeNote(note?: string | null): string | null {
   return note?.trim() || null;
 }
@@ -19,7 +27,7 @@ export class CreateStockMovementDto {
   @IsUUID('4')
   productId: string;
 
-  @IsEnum(StockMovementType)
+  @IsIn(manualTypes)
   type: StockMovementType;
 
   @IsInt()

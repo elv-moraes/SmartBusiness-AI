@@ -9,14 +9,15 @@
 - O backend usa NestJS + TypeScript.
 - O banco de dados usa PostgreSQL + Prisma.
 - O frontend planejado usa React + TypeScript + Vite + Tailwind CSS.
-- A etapa atual do roadmap é a Fase 3: Catálogo e Estoque.
+- O primeiro fluxo da Fase 5 cobre vendas diretas de produtos. Serviços e agenda da Fase 4 continuam pendentes.
 - Os módulos de categorias e produtos estão concluídos, com RLS local validado em ambas as tabelas.
 - A API já consulta estoque baixo em `GET /stock-alerts` para produtos ativos com mínimo positivo. A pendência de alertas se refere ao envio automático de avisos.
 - Produtos usa preços decimais em strings na API, vínculo composto com categoria, optimistic locking por version e desativação por isActive.
 - O saldo de produtos nasce em zero e não é editável pelo CRUD. Movimentações manuais de Estoque estão implementadas com ledger imutável para o runtime, RLS, transações atômicas e idempotência por empresa.
 - Movimentações usam ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN; não incrementam Product.version. Reenvios exigem Idempotency-Key e são serializados por trava transacional de empresa/chave.
-- As cinco tabelas atuais de negócio usam RLS. A API acessa usuários e empresas no contexto da empresa autenticada. Somente o login busca uma conta ativa por e-mail pela função `public.auth_lookup_user_by_email(text)`.
-- Vendas/SALE, alertas de estoque e idempotência/concorrência globais continuam pendentes. Não avançar para Vendas sem tarefa explícita.
+- As oito tabelas atuais de negócio usam RLS. A API acessa usuários e empresas no contexto da empresa autenticada. Somente o login busca uma conta ativa por e-mail pela função `public.auth_lookup_user_by_email(text)`.
+- Vendas de produtos usam preços do catálogo, desconto fixo e chaves de idempotência por empresa e operação. `SALE` e `SALE_RETURN` são exclusivos de Vendas. O cancelamento é integral e repõe somente as quantidades confirmadas em `returnedItems`.
+- Pagamentos, integração com atendimentos e envio automático de alertas continuam pendentes. Uma venda não implica recebimento.
 
 ## Regras de Arquitetura e Segurança
 

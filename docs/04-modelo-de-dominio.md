@@ -1,6 +1,6 @@
 # Modelo de domínio do Business AI
 
-Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. Clientes, agenda, vendas e financeiro ainda estão em planejamento.
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. Clientes, agenda e financeiro ainda estão em planejamento.
 
 ## Empresa e usuário
 
@@ -14,7 +14,7 @@ O cliente pode comprar produtos, contratar serviços ou fazer ambos. Seu histór
 
 A categoria agrupa produtos da mesma empresa. O produto tem preço de venda, custo de compra opcional, saldo e estoque mínimo. Uma análise de margem requer informações de custo.
 
-O saldo inicia em zero. Entradas, ajustes, perdas e devoluções geram movimentações com autor e saldos anterior e posterior. Futuras saídas por venda e seus estornos precisarão manter o mesmo histórico auditável.
+O saldo inicia em zero. Entradas, ajustes, perdas e devoluções geram movimentações com autor e saldos anterior e posterior. A saída por venda e o retorno no cancelamento compartilham o vínculo com o item vendido.
 
 ## Serviço e atendimento
 
@@ -24,7 +24,9 @@ Agendar um horário não movimenta o estoque. Ao registrar o consumo de materiai
 
 ## Venda e itens
 
-Uma venda poderá reunir produtos e serviços. Cada item deverá preservar quantidade e preço na data da operação. Uma mudança posterior no catálogo deve manter intacto o histórico.
+Cada item de uma venda direta guarda o produto, nome, quantidade e preço unitário na data da operação. O desconto fixo se aplica ao subtotal. O histórico mantém os valores originais mesmo que o catálogo mude. O cancelamento registra motivo e autor.
+
+Uma futura venda poderá reunir produtos e serviços.
 
 Se a mesma peça aparecer no atendimento e na cobrança, o sistema deverá vincular ambos ao mesmo consumo. Ao faturar, somente os itens físicos ainda sem baixa geram uma saída. Em caso de cancelamento, apenas o material que efetivamente voltou ao estoque gera uma movimentação de retorno vinculada à saída original.
 
