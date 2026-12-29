@@ -14,7 +14,7 @@ Módulo NestJS Products implementado e validado no PostgreSQL local. Não inclui
 | purchasePrice | Decimal(12,2) opcional/null, não negativo |
 | salePrice | Decimal(12,2) obrigatório, não negativo |
 | stockQuantity | Inteiro não negativo, criado como zero, somente leitura na API |
-| minimumStock | Inteiro de 0 a 2147483647, default 0 |
+| minimumStock | Inteiro de 0 a 2147483647. O padrão 0 desativa os [alertas de estoque](04-alertas-de-estoque.md) do produto. |
 | isActive | Boolean, default true |
 | version | Inteiro, default 1; edição exige versão lida |
 | createdAt / updatedAt | Timestamps administrados pelo backend |
