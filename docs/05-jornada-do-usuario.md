@@ -2,7 +2,9 @@
 
 Estes fluxos orientam a construção do Business AI. Consulte o [roadmap](02-roadmap-de-desenvolvimento.md) para conferir quais etapas já estão disponíveis.
 
-## Primeiro acesso
+## Primeiro acesso planejado
+
+Hoje o login exige uma conta já cadastrada. A jornada abaixo descreve como um novo empreendedor poderá começar a usar o sistema.
 
 1. O empreendedor cria a conta, confirma o e-mail e cadastra a empresa.
 2. Informa o horário de funcionamento, o fuso horário e se vende produtos, presta serviços ou faz ambos.
@@ -20,8 +22,8 @@ O cadastro deve funcionar com formulários e orientações curtas, sem exigir co
 ## Prestação de serviços
 
 1. O profissional cadastra um serviço, define preço e duração e reserva um horário para o cliente.
-2. Registra a conclusão do atendimento, os materiais efetivamente utilizados e o pagamento.
-3. Se o pagamento for parcial, acompanha o restante em contas a receber.
+2. Conclui o atendimento e registra os materiais efetivamente utilizados, se houver.
+3. Emite a cobrança vinculada ao atendimento. Registra cada pagamento quando o recebe e acompanha o restante em contas a receber.
 4. Consulta os próximos horários e as pendências. Trabalhos sem materiais dispensam a etapa de estoque.
 
 ## Antes de encerrar o expediente

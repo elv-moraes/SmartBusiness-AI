@@ -6,19 +6,20 @@ O painel planejado deve permitir que o empreendedor identifique em menos de um m
 
 | Área | O que mostrar | Como conferir |
 | --- | --- | --- |
-| Movimento do período | Vendas e serviços concluídos, com comparação ao dia anterior e ao período escolhido | Abrir as operações incluídas. |
-| Caixa | Recebimentos, pagamentos e saldo | Consultar as movimentações efetivadas. |
+| Faturamento | Total de vendas e serviços faturados no dia, na semana e no mês | Abrir as cobranças e conferir descontos e cancelamentos. |
+| Caixa | Saldo inicial, entradas e saídas efetivadas e saldo final | Consultar as movimentações pela data em que ocorreram. |
+| Resultado | Despesas e lucro estimado do período | Conferir os custos usados e identificar valores ausentes. |
 | Pendências | Contas a pagar e a receber, com vencimentos | Abrir os títulos em aberto. |
 | Comércio | Estoque crítico, itens mais vendidos e de menor saída | Ver os produtos e as movimentações correspondentes. |
 | Serviços | Próximos atendimentos, trabalhos concluídos e valores pendentes | Abrir a agenda ou o atendimento. |
 | Clientes | Novos clientes e clientes sem atividade no período definido | Consultar o histórico autorizado. |
 
-O empreendedor poderá alternar entre dia, semana, mês e períodos anteriores. O sistema deve respeitar o fuso da empresa, indicar a última atualização e distinguir períodos completos de períodos ainda em andamento.
+O empreendedor poderá consultar os resultados de ontem e comparar dias, semanas ou meses equivalentes. O painel deverá refletir as operações confirmadas, indicar o horário da última atualização no fuso da empresa e distinguir períodos completos de períodos ainda em andamento.
 
 ## Regras de leitura
 
-- Uma venda a prazo compõe o valor vendido. Só os pagamentos efetivados entram nos recebimentos.
-- Uma operação com serviço e peças entra uma vez no total. O detalhamento separa o valor dos itens.
+- Uma venda a prazo compõe o faturamento na data da operação. Cada recebimento entra no caixa na data em que foi confirmado. O saldo final corresponde ao inicial mais entradas menos saídas.
+- Uma operação com serviço e peças entra uma vez no faturamento. O detalhamento separa os itens. O atendimento de origem e os pagamentos vinculados à cobrança não geram novas vendas.
 - O lucro estimado precisa indicar os custos considerados. Quando faltarem dados, o painel deve explicar a limitação.
 - Um indicador sem histórico suficiente deve mostrar essa condição. Zero é reservado a resultados medidos.
 - Em uma operação exclusivamente de serviços, o painel pode omitir o estoque.

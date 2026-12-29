@@ -1,6 +1,6 @@
 # Modelo de domínio do Business AI
 
-Este modelo relaciona os registros usados na gestão e nas análises. Os contratos atuais estão nas especificações de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md). Os demais fluxos abaixo descrevem o planejamento.
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. Clientes, agenda, vendas e financeiro ainda estão em planejamento.
 
 ## Empresa e usuário
 
@@ -20,20 +20,22 @@ O saldo inicia em zero. Entradas, ajustes, perdas e devoluções geram movimenta
 
 O serviço define o trabalho oferecido, como um corte de cabelo ou um reparo. O atendimento registra quando o trabalho foi agendado, para quem, por qual profissional e em que situação se encontra.
 
-Um atendimento pode consumir materiais. Nesse caso, cada saída física precisa de uma movimentação vinculada à operação de origem. A mão de obra não possui saldo em estoque.
+Agendar um horário não movimenta o estoque. Ao registrar o consumo de materiais, cada saída física precisa de uma movimentação vinculada à operação de origem. A mão de obra não possui saldo em estoque.
 
 ## Venda e itens
 
 Uma venda poderá reunir produtos e serviços. Cada item deverá preservar quantidade e preço na data da operação. Uma mudança posterior no catálogo deve manter intacto o histórico.
 
-Se a mesma peça aparecer no atendimento e na cobrança, o sistema deverá vincular ambos ao mesmo consumo. O registro da cobrança não pode provocar uma segunda baixa.
+Se a mesma peça aparecer no atendimento e na cobrança, o sistema deverá vincular ambos ao mesmo consumo. Ao faturar, somente os itens físicos ainda sem baixa geram uma saída. Em caso de cancelamento, apenas o material que efetivamente voltou ao estoque gera uma movimentação de retorno vinculada à saída original.
 
 ## Pagamentos e movimentações financeiras
 
-Uma operação pode ter vários pagamentos em dinheiro, PIX, cartão ou transferência. O valor em aberto alimenta contas a receber. As despesas futuras alimentam contas a pagar. Entradas e saídas efetivas de caixa devem ter origem rastreável.
+Um atendimento faturado e a venda que o representa compartilham uma única cobrança. Ela pode receber vários pagamentos em dinheiro, PIX, cartão ou transferência. Cada recebimento confirmado reduz o saldo em aberto e gera uma única entrada de caixa. O valor restante aparece em contas a receber. As despesas futuras alimentam contas a pagar.
+
+Se a cobrança de R$ 200 receber R$ 80 hoje e R$ 120 amanhã, o negócio registra uma operação de R$ 200 e duas entradas de caixa em datas distintas. Repetir a confirmação do mesmo pagamento deve preservar os valores já registrados.
 
 ## Indicadores, alertas e recomendações
 
 Os registros da empresa permitem calcular indicadores e reconhecer situações que requerem atenção. O cálculo de estoque baixo usa o saldo e o mínimo do produto. Uma análise de queda nas vendas precisa de dois períodos comparáveis.
 
-Um alerta deve identificar a empresa, o registro ou período analisado e a regra acionada. Uma recomendação sugere uma ação. Sua execução exige permissão e passa pelos serviços de domínio. Uma explicação por IA generativa poderá complementar a apresentação no futuro.
+O alerta pertence à empresa do usuário autenticado e indica o registro ou período analisado e a regra acionada. Uma recomendação sugere uma ação. Sua execução exige permissão e passa pelos serviços de domínio. Uma explicação por IA generativa poderá complementar a apresentação no futuro.

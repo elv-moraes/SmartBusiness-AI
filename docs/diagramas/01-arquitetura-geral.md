@@ -22,7 +22,7 @@ flowchart TD
 - Os serviços de gestão aplicam as regras do negócio. Os relatórios consultam apenas informações permitidas para a empresa e o perfil autenticado.
 - O backend mantém os filtros de empresa e usa o contexto transacional nas consultas protegidas por RLS.
 - As regras de análise usam dados autorizados. O alerta de estoque, por exemplo, é calculado a partir do saldo e do mínimo de cada produto.
-- O caminho pontilhado representa uma extensão futura. O alerta completo já está disponível antes de qualquer chamada externa.
+- O caminho pontilhado representa uma extensão futura. O backend deve calcular e disponibilizar o alerta completo antes de qualquer chamada externa.
 
 ## Integrações
 

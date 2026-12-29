@@ -64,9 +64,9 @@ A consulta de estoque baixo usa os saldos já disponíveis e pode ser entregue a
 
 - Modelo `Company`
 - Migration da tabela de empresas
-- DTOs de criação e atualização
-- Validação dos dados recebidos
-- CRUD completo de empresas
+- DTO de atualização e validação dos dados recebidos
+- Consulta da empresa autenticada em `GET /companies/me`
+- Atualização da própria empresa pelo OWNER em `PATCH /companies/me`
 - Testes unitários
 - Testes reais com PostgreSQL
 
@@ -78,11 +78,11 @@ A consulta de estoque baixo usa os saldos já disponíveis e pode ser entregue a
 - Criar migration
 - Criar módulo de usuários
 - Criar DTOs
-- Criar CRUD de usuários
+- Permitir ao proprietário cadastrar, consultar, editar e desativar usuários da própria empresa
 - Garantir que cada usuário pertença a uma empresa
 - Criar testes
 
-Papéis iniciais previstos:
+O sistema reconhece três perfis de usuário.
 
 - Proprietário
 - Gerente
@@ -99,6 +99,14 @@ Papéis iniciais previstos:
 - Identificação da empresa do usuário
 - Controle inicial de permissões
 - Impedir acesso aos dados de outra empresa
+
+## 6.1. Primeiro acesso ⏳
+
+O login atual atende usuários de empresas já cadastradas. A [jornada de primeiro acesso](05-jornada-do-usuario.md) ainda depende destas entregas.
+
+- Confirmar o e-mail do responsável e criar a empresa com seu primeiro proprietário
+- Configurar fuso, expediente e tipo de atividade
+- Permitir que um prestador comece por um serviço sem precisar cadastrar produtos
 
 ---
 
@@ -181,8 +189,8 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 - Cadastro de serviços com preço e duração
 - Agenda por cliente, profissional e horário
 - Conclusão e cancelamento de atendimentos
-- Registro de materiais usados apenas quando aplicável
-- Vínculo de cobranças e recebimentos com o atendimento
+- Registro dos materiais efetivamente utilizados e vínculo com as movimentações de estoque
+- Identificação do atendimento de origem para a cobrança na fase 5 e a conciliação na fase 6
 
 ## 11. Fornecedores ⏳
 
@@ -203,7 +211,7 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 - Preço no momento da venda
 - Descontos
 - Total da venda
-- Atualização automática do estoque
+- Baixa automática de estoque apenas para itens físicos que ainda não tiveram saída registrada no atendimento
 - Cancelamento controlado
 - Histórico completo
 
@@ -215,6 +223,7 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 - Transferência
 - Mais de uma forma de pagamento por venda
 - Situação do pagamento
+- Pagamentos parciais vinculados à cobrança e cálculo do saldo em aberto
 
 ---
 
@@ -232,6 +241,7 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 - Cadastro de despesas futuras
 - Cadastro de valores a receber
+- Controle do valor restante de cada cobrança, considerando os pagamentos parciais
 - Datas de vencimento
 - Situação de pagamento
 - Alertas de vencimento
@@ -259,13 +269,12 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 ## 18. Alertas e recomendações por regras de negócio ⏳
 
-- Estoque baixo
+- Apresentação dos alertas de estoque no painel e recomendações de reposição com base nos dados disponíveis
 - Queda nas vendas
 - Crescimento das despesas
 - Produtos parados
 - Clientes inativos
 - Sugestões de promoção
-- Recomendações de reposição
 - Resumo inteligente do negócio
 
 ## 19. Notificações no final do expediente ⏳
@@ -322,8 +331,7 @@ Atividades:
 ## 22. Qualidade e segurança ⏳
 
 - Ampliar testes unitários
-- Criar testes de integração
-- Criar testes de ponta a ponta
+- Ampliar a cobertura de integração e de ponta a ponta dos novos módulos
 - Revisar validações
 - Padronizar tratamento de erros
 - Revisar permissões
@@ -344,6 +352,8 @@ Atividades:
 
 - Acompanhar uma loja ao registrar entrada de mercadoria e consultar o estoque
 - Acompanhar um prestador ao agendar, concluir e cobrar um atendimento sem produtos
+- Verificar que uma peça registrada no atendimento e na cobrança gera uma única baixa
+- Conferir que um serviço de R$ 200 com R$ 80 pagos deixa R$ 120 a receber e soma apenas R$ 80 às entradas de caixa
 - Conferir se o empreendedor consegue explicar a origem dos valores do painel
 - Repetir os fluxos sem credenciais de IA generativa e verificar se estão completos
 

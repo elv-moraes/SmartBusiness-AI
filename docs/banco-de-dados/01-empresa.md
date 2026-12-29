@@ -10,9 +10,15 @@ A entidade Empresa é a base da arquitetura multiempresa (multi-tenant).
 
 ---
 
-# Campos planejados
+## Contrato atual
 
-Este quadro descreve a evolução prevista. Consulte o [schema do Prisma](../../backend/prisma/schema.prisma) para conferir os campos implementados.
+O [modelo `Company`](../../backend/prisma/schema.prisma) contém `id`, `name`, `document`, `email`, `phone`, `createdAt` e `updatedAt`. Documento, e-mail e telefone são opcionais. O e-mail da empresa é um contato. O login usa o e-mail do usuário.
+
+O [controller de empresas](../../backend/src/companies/companies.controller.ts) permite consultar a própria empresa em `GET /companies/me`. O perfil `OWNER` também pode alterar seus dados em `PATCH /companies/me`. O primeiro cadastro da empresa e de seu proprietário está planejado na [jornada de primeiro acesso](../05-jornada-do-usuario.md).
+
+## Campos planejados
+
+O quadro abaixo descreve a proposta futura. Os nomes e a obrigatoriedade dos campos poderão mudar. As integrações atuais devem seguir o contrato da API.
 
 | Campo | Tipo | Obrigatório | Descrição |
 |--------|------|-------------|-----------|
@@ -33,7 +39,7 @@ Este quadro descreve a evolução prevista. Consulte o [schema do Prisma](../../
 
 ---
 
-# Relacionamentos
+## Relacionamentos
 
 O modelo prevê estes vínculos por empresa.
 
@@ -45,16 +51,16 @@ O modelo prevê estes vínculos por empresa.
 
 ---
 
-# Regras de Negócio
+## Regras de negócio planejadas
 
 - Nenhum dado poderá existir sem estar vinculado a uma empresa.
 - Usuários pertencem a apenas uma empresa.
-- Todos os horários utilizarão o fuso horário configurado.
-- Empresas inativas não poderão acessar o sistema.
+- A agenda, os períodos dos relatórios e o resumo próximo ao fechamento deverão respeitar o fuso configurado pela empresa.
+- O bloqueio por empresa inativa depende de um campo de situação da empresa. Hoje, `isActive` em `User` indica a situação de uma conta individual.
 
 ---
 
-# Observações
+## Observações
 
 No futuro poderão existir recursos específicos conforme o plano contratado.
 
