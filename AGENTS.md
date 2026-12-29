@@ -11,6 +11,7 @@
 - O frontend planejado usa React + TypeScript + Vite + Tailwind CSS.
 - A etapa atual do roadmap é a Fase 3: Catálogo e Estoque.
 - Os módulos de categorias e produtos estão concluídos, com RLS local validado em ambas as tabelas.
+- A API já consulta estoque baixo em `GET /stock-alerts` para produtos ativos com mínimo positivo. A pendência de alertas se refere ao envio automático de avisos.
 - Produtos usa preços decimais em strings na API, vínculo composto com categoria, optimistic locking por version e desativação por isActive.
 - O saldo de produtos nasce em zero e não é editável pelo CRUD. Movimentações manuais de Estoque estão implementadas com ledger imutável para o runtime, RLS, transações atômicas e idempotência por empresa.
 - Movimentações usam ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN; não incrementam Product.version. Reenvios exigem Idempotency-Key e são serializados por trava transacional de empresa/chave.

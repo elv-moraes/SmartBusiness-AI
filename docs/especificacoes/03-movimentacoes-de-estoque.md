@@ -1,6 +1,6 @@
 # Movimentações manuais de estoque — Issue #3
 
-Implementação sobre a main `266c874`, validada no PostgreSQL local. Não inclui Vendas, SALE ou alertas.
+Implementação sobre a main `266c874`, validada no PostgreSQL local. Após cada movimentação confirmada, a próxima [consulta de estoque baixo](04-alertas-de-estoque.md) usa o novo saldo. O envio automático de alertas fica para uma etapa futura.
 
 ## Modelo e regras
 

@@ -168,9 +168,14 @@ Implementado e validado localmente: preços decimais, código interno único por
 - Idempotência, proteção contra saldo negativo e testes concorrentes
 - Proibição de sobrescrita de saldo pelo CRUD de Products
 - ⏳ Saída por venda/SALE: futura implementação no domínio de Vendas
-- ⏳ Alertas de estoque baixo: fora do escopo da Issue #3
 
 Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) concluído e validado localmente. Contrato e evidências: [Movimentações de Estoque](especificacoes/03-movimentacoes-de-estoque.md).
+
+## 9.1. Consulta de estoque baixo ✅
+
+- ✅ [Consulta por empresa](especificacoes/04-alertas-de-estoque.md) em `GET /stock-alerts`, com filtros por situação e categoria
+- ✅ Produtos ativos com mínimo positivo e saldo igual ou inferior ao mínimo
+- ⏳ Envio automático de avisos e integração ao painel
 
 ---
 
@@ -399,7 +404,7 @@ Atividades:
 
 # Etapa Atual
 
-A etapa atual do Business AI é:
+A API já indica os produtos com estoque baixo ou esgotado. A pendência de alertas nesta fase cobre o envio automático de avisos e a apresentação no painel.
 
 > **Fase 3 — Catálogo e Estoque**
 

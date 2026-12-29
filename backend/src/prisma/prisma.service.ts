@@ -31,11 +31,12 @@ export class PrismaService
   withCompanyContext<T>(
     companyId: string,
     callback: (tx: PrismaTransactionClient) => Promise<T>,
+    options?: { isolationLevel: Prisma.TransactionIsolationLevel },
   ): Promise<T> {
     return this.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT set_config('app.company_id', ${companyId}, true)`;
 
       return callback(tx);
-    });
+    }, options);
   }
 }

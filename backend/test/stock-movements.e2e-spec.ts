@@ -611,4 +611,209 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
       rollback(a, () => insert(a, productA, 1, 0, 1, 'baseline')),
     ).rejects.toMatchObject({ code: '23505' });
   });
+
+  describe('GET /stock-alerts', () => {
+    const http = () => request(app.getHttpServer());
+    const list = (token = owner) =>
+      http().get('/stock-alerts').auth(token, { type: 'bearer' });
+
+    const setMinimum = (
+      minimumStock: number,
+      product = productA,
+      token = owner,
+      version = 1,
+    ) =>
+      http()
+        .patch('/products/' + product)
+        .auth(token, { type: 'bearer' })
+        .send({ version, minimumStock })
+        .expect(200);
+
+    async function createEmpty(
+      name: string,
+      minimumStock = 1,
+      isActive = true,
+      categoryId = catA,
+    ) {
+      const response = await http()
+        .post('/products')
+        .auth(owner, { type: 'bearer' })
+        .send({ name, minimumStock, isActive, categoryId, salePrice: '1.00' })
+        .expect(201);
+      return (response.body as { id: string }).id;
+    }
+
+    const empty = {
+      data: [],
+      meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
+    };
+
+    it('requires authentication, validates filters and exposes no write routes', async () => {
+      await http().get('/stock-alerts').expect(401);
+      await list().query({ companyId: b }).expect(400);
+      await list().query({ status: 'UNKNOWN' }).expect(400);
+      await list().query({ limit: 101 }).expect(400);
+      await list().query({ categoryId: 'invalid' }).expect(400);
+      await http()
+        .post('/stock-alerts')
+        .auth(owner, { type: 'bearer' })
+        .expect(404);
+      await http()
+        .delete('/stock-alerts')
+        .auth(owner, { type: 'bearer' })
+        .expect(404);
+    });
+
+    it('isolates concurrent reads by company for all three roles and returns only stock data', async () => {
+      await setMinimum(10);
+      await setMinimum(11, productB, other);
+      const before = await state();
+      const expected = (
+        productId: string,
+        categoryId: string,
+        minimumStock: number,
+      ) => ({
+        data: [
+          {
+            productId,
+            name: 'Stock product',
+            internalCode: null,
+            categoryId,
+            stockQuantity: 10,
+            minimumStock,
+            shortfall: minimumStock - 10,
+            status: 'LOW_STOCK',
+          },
+        ],
+        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      });
+      await Promise.all([
+        ...[owner, manager, employee].map((token) =>
+          list(token)
+            .expect('Cache-Control', 'private, no-store')
+            .expect(200, expected(productA, catA, 10)),
+        ),
+        list(other).expect(200, expected(productB, catB, 11)),
+        list().query({ categoryId: catB }).expect(200, empty),
+        list(other).query({ categoryId: catA }).expect(200, empty),
+      ]);
+      expect(await state()).toEqual(before);
+    });
+
+    it('skips inactive, unconfigured and well-stocked products, including a disabled zero balance', async () => {
+      await createEmpty('Disabled', 0);
+      await createEmpty('Inactive', 4, false);
+      await setMinimum(9);
+      await list().expect(200, empty);
+      await list().query({ status: 'OUT_OF_STOCK' }).expect(200, empty);
+      await setMinimum(10, productA, owner, 2);
+      await list()
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            data: [{ productId: productA, status: 'LOW_STOCK' }],
+          }),
+        );
+      await setMinimum(0, productA, owner, 3);
+      await list().expect(200, empty);
+    });
+
+    it('follows movements through the exact threshold, shortage, stockout and replenishment', async () => {
+      await setMinimum(10);
+      const low = () => list(employee).query({ status: 'LOW_STOCK' });
+      const out = () => list(employee).query({ status: 'OUT_OF_STOCK' });
+      const check = async (quantity: number) => {
+        const response = await (quantity === 0 ? out() : low()).expect(200);
+        expect(response.body).toMatchObject({
+          data: [
+            {
+              productId: productA,
+              stockQuantity: quantity,
+              shortfall: 10 - quantity,
+              status: quantity === 0 ? 'OUT_OF_STOCK' : 'LOW_STOCK',
+            },
+          ],
+          meta: { total: 1 },
+        });
+        await (quantity === 0 ? low() : out()).expect(200, empty);
+      };
+      await check(10);
+      await post(StockMovementType.LOSS, 2).expect(201);
+      await check(8);
+      await post(StockMovementType.LOSS, 8).expect(201);
+      await check(0);
+      await post(StockMovementType.ENTRY, 11).expect(201);
+      await list().expect(200, empty);
+      expect((await state()).product).toMatchObject({
+        version: 2,
+        stockQuantity: 11,
+      });
+    });
+
+    it('filters before pagination and breaks stock/name ties by product id', async () => {
+      await setMinimum(10);
+      const category = await http()
+        .post('/categories')
+        .auth(owner, { type: 'bearer' })
+        .send({ name: 'Another category' })
+        .expect(201);
+      await createEmpty('Other', 3, true, (category.body as { id: string }).id);
+      const last = await createEmpty('Zinc');
+      const duplicates = [
+        await createEmpty('Alfa'),
+        await createEmpty('Alfa'),
+      ].sort();
+      const ids = [...duplicates, last, productA];
+      for (const page of [1, 2, 3]) {
+        const response = await list()
+          .query({ categoryId: catA, limit: 2, page })
+          .expect(200);
+        const result = response.body as {
+          data: Array<{ productId: string }>;
+          meta: object;
+        };
+        expect(result.data.map((item) => item.productId)).toEqual(
+          ids.slice((page - 1) * 2, page * 2),
+        );
+        expect(result.meta).toEqual({
+          page,
+          limit: 2,
+          total: 4,
+          totalPages: 2,
+        });
+      }
+      const filtered = await list()
+        .query({ categoryId: catA, status: 'OUT_OF_STOCK', limit: 2 })
+        .expect(200);
+      expect(filtered.body).toMatchObject({
+        meta: { total: 3, totalPages: 2 },
+      });
+    });
+
+    it('keeps the original snapshot when stock changes during a read', async () => {
+      await setMinimum(10);
+      // Overlap a second HTTP operation after the tenant snapshot has started.
+      const context = jest.spyOn(prisma, 'withCompanyContext');
+      try {
+        context.mockImplementationOnce((company, run, options) =>
+          prisma.withCompanyContext(
+            company,
+            async (tx) => {
+              await post(StockMovementType.ENTRY, 1).expect(201);
+              return run(tx);
+            },
+            options,
+          ),
+        );
+        const original = await list().expect(200);
+        expect(original.body).toMatchObject({
+          data: [{ productId: productA, stockQuantity: 10 }],
+          meta: { total: 1 },
+        });
+        await list().expect(200, empty);
+      } finally {
+        context.mockRestore();
+      }
+    });
+  });
 });

@@ -1,35 +1,15 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsInt,
   IsString,
   IsUUID,
-  Max,
   MaxLength,
-  Min,
   ValidateIf,
 } from 'class-validator';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 import { trimString } from './product-validation';
 
-function integerQuery({ value }: { value: unknown }): unknown {
-  return typeof value === 'string' && /^\d+$/.test(value)
-    ? Number(value)
-    : value;
-}
-
-export class ListProductsDto {
-  @Transform(integerQuery)
-  @IsInt()
-  @Min(1)
-  @Max(21474836)
-  page = 1;
-
-  @Transform(integerQuery)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit = 20;
-
+export class ListProductsDto extends PaginationDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @Transform(trimString)
   @IsString()
