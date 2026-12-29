@@ -12,7 +12,9 @@ Ele serve para:
 - evitar que decisões importantes dependam apenas das conversas;
 - manter o desenvolvimento alinhado à arquitetura do produto.
 
-Este roadmap poderá ser atualizado conforme o projeto evoluir.
+O público inicial inclui pequenos comércios e prestadores de serviços. A gestão e as análises devem funcionar sem uma API de IA generativa. A numeração das fases foi preservada para manter as referências das entregas anteriores.
+
+A consulta de estoque baixo usa os saldos já disponíveis e pode ser entregue antes de outras análises. As análises de vendas e atendimentos dependem do registro dessas operações.
 
 ---
 
@@ -133,7 +135,7 @@ Integridade e concorrência:
 - ✅ Transações e atualizações atômicas para movimentações manuais de estoque; Vendas permanece pendente
 - ✅ Idempotência por empresa/chave nas movimentações manuais; idempotência global e integrações permanecem pendentes
 - ✅ Histórico imutável de movimentações manuais de estoque
-- ⏳ IA utilizando os mesmos serviços de domínio e validações
+- ⏳ Automações e integrações futuras usando os mesmos serviços de domínio e validações
 
 ## 8. Produtos ✅
 
@@ -169,10 +171,18 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 ## 10. Clientes ⏳
 
 - Cadastro de clientes
-- Histórico de compras
+- Histórico de compras e atendimentos
 - Dados de contato
 - Clientes ativos e inativos
-- Análises futuras da IA
+- Análise de frequência e inatividade
+
+## 10.1. Serviços e agenda ⏳
+
+- Cadastro de serviços com preço e duração
+- Agenda por cliente, profissional e horário
+- Conclusão e cancelamento de atendimentos
+- Registro de materiais usados apenas quando aplicável
+- Vínculo de cobranças e recebimentos com o atendimento
 
 ## 11. Fornecedores ⏳
 
@@ -188,7 +198,7 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 ## 12. Vendas e itens da venda ⏳
 
 - Registro de vendas
-- Inclusão de vários produtos
+- Inclusão de produtos e serviços com baixa de estoque apenas para itens físicos
 - Quantidade vendida
 - Preço no momento da venda
 - Descontos
@@ -238,17 +248,16 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 ---
 
-# Fase 7 — Inteligência Artificial
+# Fase 7 — Indicadores e inteligência de negócio
 
-## 17. Serviço de Inteligência Artificial ⏳
+## 17. Cálculos, estatísticas e previsões ⏳
 
-- Criar uma camada isolada para provedores de IA
-- Preparar integração com modelos externos
-- Evitar dependência direta de um único fornecedor
-- Controlar custos e consumo
-- Proteger dados sensíveis
+- Definir a origem dos dados, a fórmula e o período de cada indicador
+- Analisar vendas, atendimentos e recebimentos respeitando a empresa e o perfil
+- Comparar períodos equivalentes e indicar quando o histórico é insuficiente
+- Avaliar a precisão de previsões com dados passados antes de disponibilizá-las
 
-## 18. Alertas e recomendações da IA ⏳
+## 18. Alertas e recomendações por regras de negócio ⏳
 
 - Estoque baixo
 - Queda nas vendas
@@ -302,7 +311,8 @@ Atividades:
 - Clientes
 - Vendas
 - Financeiro
-- Alertas da IA
+- Agenda e serviços
+- Alertas e recomendações
 - Configurações
 
 ---
@@ -330,6 +340,13 @@ Atividades:
 - Executar build automaticamente
 - Impedir integração de código com erros
 
+## 23.1. Validação com os dois públicos ⏳
+
+- Acompanhar uma loja ao registrar entrada de mercadoria e consultar o estoque
+- Acompanhar um prestador ao agendar, concluir e cobrar um atendimento sem produtos
+- Conferir se o empreendedor consegue explicar a origem dos valores do painel
+- Repetir os fluxos sem credenciais de IA generativa e verificar se estão completos
+
 ## 24. Publicação ⏳
 
 - Preparar ambiente de produção
@@ -355,10 +372,16 @@ Atividades:
 - Marketplaces
 - Sistemas contábeis
 
+## 25.1. IA generativa opcional 🔮
+
+- Oferecer explicações de indicadores e resumos em linguagem natural
+- Isolar o provedor e controlar orçamento e consumo por empresa
+- Enviar somente dados autorizados e necessários
+- Testar os fluxos principais sem chave externa, com falha do provedor e com o limite de custo atingido
+
 ## 26. Novos segmentos 🔮
 
 - Restaurantes
-- Prestadores de serviços
 - Pequenas indústrias
 - Outros tipos de negócios
 

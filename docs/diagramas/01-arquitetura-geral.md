@@ -1,91 +1,31 @@
-# Arquitetura Geral do SmartBusiness AI
+# Arquitetura geral do Business AI
 
-## Objetivo
+Este desenho apresenta a arquitetura planejada. Consulte o [roadmap](../02-roadmap-de-desenvolvimento.md) para ver o que já existe.
 
-Apresentar uma visão de alto nível da arquitetura do sistema.
-
----
-
-## Diagrama
-
-```text
-                Usuário
-                   │
-                   ▼
-        ┌─────────────────────┐
-        │      Frontend       │
-        │ React + TypeScript  │
-        └──────────┬──────────┘
-                   │ HTTPS
-                   ▼
-        ┌─────────────────────┐
-        │      Backend        │
-        │    NestJS + Node    │
-        └──────────┬──────────┘
-                   │
-     ┌─────────────┼─────────────┐
-     ▼             ▼             ▼
-Autenticação   Regras de      Motor de IA
-               Negócio
-
-                   │
-                   ▼
-        ┌─────────────────────┐
-        │     PostgreSQL      │
-        └─────────────────────┘
-
-                   │
-                   ▼
-        Integrações Futuras
-
-• WhatsApp
-• PIX
-• Bancos
-• Marketplaces
-• Nota Fiscal
-• API Pública
+```mermaid
+flowchart TD
+    Web["Interface web"] --> API["API NestJS"]
+    API --> Access["Autenticação e permissões"]
+    Access --> Domain["Serviços de gestão"]
+    Access --> Reports["Indicadores e relatórios"]
+    Domain --> Data["Prisma e contexto da empresa"]
+    Reports --> Data
+    Data --> DB["PostgreSQL"]
+    Reports --> Rules["Regras, estatísticas e previsões"]
+    Rules --> Alerts["Alertas e recomendações"]
+    Alerts -.-> Text["Explicação opcional por IA"]
 ```
 
----
+## Caminho dos dados
 
-## Responsabilidades
+- A interface solicita uma operação. A API valida identidade, permissão e dados recebidos.
+- Os serviços de gestão aplicam as regras do negócio. Os relatórios consultam apenas informações permitidas para a empresa e o perfil autenticado.
+- O backend mantém os filtros de empresa e usa o contexto transacional nas consultas protegidas por RLS.
+- As regras de análise usam dados autorizados. O alerta de estoque, por exemplo, é calculado a partir do saldo e do mínimo de cada produto.
+- O caminho pontilhado representa uma extensão futura. O alerta completo já está disponível antes de qualquer chamada externa.
 
-### Frontend
+## Integrações
 
-Responsável pela interface utilizada pelo empreendedor.
+Integrações futuras com WhatsApp, PIX, bancos, marketplaces e emissão fiscal devem passar pelos serviços de domínio. Uma API pública deve seguir as mesmas validações. Nenhum desses canais recebe acesso direto ao banco.
 
----
-
-### Backend
-
-Responsável por toda a lógica do sistema.
-
-Nenhuma regra de negócio ficará no Frontend.
-
----
-
-### Banco de Dados
-
-Responsável pelo armazenamento de todas as informações da empresa.
-
----
-
-### Motor de IA
-
-Responsável por:
-
-- analisar dados;
-- detectar padrões;
-- gerar recomendações;
-- criar alertas;
-- automatizar tarefas mediante autorização do usuário.
-
----
-
-## Princípios
-
-- Separação clara de responsabilidades.
-- Arquitetura preparada para crescimento.
-- IA integrada ao sistema desde a primeira versão.
-- Segurança em primeiro lugar.
-- Escalabilidade como requisito desde o início.
+Uma falha no provedor opcional de texto deve preservar a operação, os números e as explicações básicas. A chamada externa fica fora das transações de negócio. Veja as [decisões de arquitetura](../03-decisoes-de-arquitetura.md).

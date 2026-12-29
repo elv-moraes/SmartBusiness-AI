@@ -2,76 +2,30 @@
 
 > **Gerencie melhor. Decida com inteligência.**
 
-O **Business AI** é uma plataforma inteligente de gestão para emprendedores que combina ferramentas tradicionais de administração com Inteligência Artificial para auxiliar empreendedores na tomada de decisões.
+O Business AI é um sistema web de gestão em desenvolvimento para **pequenos comércios e prestadores de serviços**. Uma loja poderá acompanhar o que precisa repor. Uma oficina poderá organizar os atendimentos, as peças usadas e os valores a receber.
 
----
+A gestão e as análises devem funcionar sem uma API de IA generativa. O próprio sistema calculará os indicadores e explicará os alertas com os dados da empresa. No futuro, um módulo opcional poderá transformar esses resultados em respostas em linguagem natural.
 
-# Objetivo
+## O que já funciona
 
-Ajudar empreendedores a administrar seus negócios de forma simples, organizada e inteligente.
+O backend em NestJS, TypeScript, Prisma e PostgreSQL oferece autenticação, permissões por perfil, gestão de usuários, consulta e edição da própria empresa, categorias, produtos e movimentações manuais de estoque. Os módulos de catálogo e estoque têm testes de isolamento entre empresas e de concorrência.
 
----
+## O que está planejado
 
-#  Principais Funcionalidades
+- Clientes, fornecedores, serviços e agenda.
+- Vendas, pagamentos, despesas e contas a receber.
+- Painel de indicadores, relatórios, previsões e recomendações explicáveis.
+- Interface web em React, TypeScript, Vite e Tailwind CSS.
 
--  Gestão de clientes
--  Controle de estoque
--  Controle financeiro
--  Gestão de vendas
--  Dashboard com indicadores
--  Assistente Inteligente com IA
--  Relatórios
--  Agenda de serviços
+## Documentação
 
----
+| Para conhecer | Consulte |
+| --- | --- |
+| Público e proposta de valor | [Visão do produto](docs/01-visao-do-produto.md) |
+| Funcionalidades e prioridades | [Módulos](docs/02-modulos-do-sistema.md) e [roadmap](docs/02-roadmap-de-desenvolvimento.md) |
+| Segurança, dados e integrações | [Arquitetura](docs/03-decisoes-de-arquitetura.md) e [diagrama](docs/diagramas/01-arquitetura-geral.md) |
+| Operação de uma loja e de um prestador | [Modelo de domínio](docs/04-modelo-de-dominio.md) e [jornadas](docs/05-jornada-do-usuario.md) |
 
-#  Status do Projeto
+Versão em desenvolvimento · v0.1.0
 
- Em desenvolvimento
-
-Versão atual:
-
-```text
-v0.1.0
-```
-
----
-
-#  Estrutura do Projeto
-
-```text
-SmartBusiness-AI
-│
-├── .github
-├── assets
-├── backend
-├── database
-├── docs
-├── frontend
-├── .gitignore
-├── LICENSE
-└── README.md
-```
-
----
-
-# Roadmap
-
-- [x] Planejamento
-- [x] Configuração do ambiente
-- [ ] Documentação
-- [ ] Arquitetura
-- [ ] Banco de Dados
-- [ ] Backend
-- [ ] Frontend
-- [ ] Inteligência Artificial
-- [ ] Testes
-- [ ] Deploy
-
----
-
- Autor
-
-Desenvolvido por **Elves Moraes**.
-
-Projeto desenvolvido durante os estudos de Engenharia de Software.
+Desenvolvido por **Elves Moraes** durante os estudos de Engenharia de Software.

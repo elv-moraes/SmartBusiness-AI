@@ -1,8 +1,8 @@
-# Entidade: Empresa
+# Empresa
 
 ## Objetivo
 
-Representa a empresa que utiliza o SmartBusiness AI.
+Representa a empresa que utiliza o Business AI.
 
 Toda informação cadastrada no sistema pertence obrigatoriamente a uma empresa.
 
@@ -10,7 +10,9 @@ A entidade Empresa é a base da arquitetura multiempresa (multi-tenant).
 
 ---
 
-# Campos
+# Campos planejados
+
+Este quadro descreve a evolução prevista. Consulte o [schema do Prisma](../../backend/prisma/schema.prisma) para conferir os campos implementados.
 
 | Campo | Tipo | Obrigatório | Descrição |
 |--------|------|-------------|-----------|
@@ -33,16 +35,13 @@ A entidade Empresa é a base da arquitetura multiempresa (multi-tenant).
 
 # Relacionamentos
 
-Uma empresa possui:
+O modelo prevê estes vínculos por empresa.
 
-- vários usuários;
-- vários clientes;
-- vários produtos;
-- vários fornecedores;
-- várias vendas;
-- várias movimentações financeiras;
-- várias movimentações de estoque;
-- vários alertas da IA.
+- Usuários, clientes e fornecedores
+- Produtos e movimentações de estoque
+- Vendas e movimentações financeiras
+- Serviços e atendimentos
+- Indicadores e alertas calculados com os dados da empresa
 
 ---
 

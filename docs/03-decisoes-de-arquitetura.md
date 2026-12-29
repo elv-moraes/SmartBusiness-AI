@@ -21,36 +21,23 @@ Objetivos:
 
 # 2. Público-alvo
 
-A primeira versão será desenvolvida para pequenos comércios.
-
-Exemplos:
-
-- Mercadinhos
-- Lojas de bairro
-- Pequenos varejistas
-
-Após a versão 1.0, novos segmentos poderão ser atendidos através de módulos específicos.
+Desde a primeira versão, os fluxos devem atender pequenos comércios e prestadores de serviços. Uma oficina pode combinar mão de obra e peças. Um profissional que presta serviços sem materiais pode usar a agenda e o financeiro sem cadastrar produtos.
 
 ---
 
-# 3. Principal diferencial
+# 3. Gestão e análise dos dados
 
-A Inteligência Artificial será o núcleo do sistema.
+O Business AI deve funcionar de forma independente de provedores de IA generativa. O backend calcula indicadores, aplica regras de alerta e, quando houver histórico suficiente, pode produzir previsões estatísticas.
 
-O objetivo não será apenas armazenar informações, mas interpretar os dados da empresa para auxiliar o empreendedor na tomada de decisões.
+O usuário deve poder conferir os registros de origem, o período e o critério de cada recomendação. Por exemplo, comparar saldo e mínimo de estoque exige apenas dados do próprio produto.
 
 ---
 
 # 4. Arquitetura
 
-O sistema será dividido em quatro camadas principais:
+A interface web acessa a API NestJS. Os serviços de domínio validam as operações, e o PostgreSQL mantém dados e restrições de integridade. O backend também reúne as consultas e os cálculos necessários aos relatórios e alertas.
 
-- Frontend
-- Backend
-- Banco de Dados
-- Serviço de Inteligência Artificial
-
-Cada camada possuirá responsabilidades bem definidas.
+O [diagrama de arquitetura](diagramas/01-arquitetura-geral.md) mostra onde uma extensão opcional poderá explicar os resultados já calculados.
 
 ---
 
@@ -89,13 +76,7 @@ As decisões técnicas deverão priorizar organização, manutenção e expansã
 
 # 8. Filosofia do Produto
 
-O Business AI não será apenas um ERP.
-
-Seu objetivo será atuar como um consultor inteligente para pequenos empreendedores.
-
-Cada funcionalidade deverá responder à seguinte pergunta:
-
-"Como isso ajuda o empreendedor a tomar uma decisão melhor?"
+Cada funcionalidade deve ajudar o empreendedor a resolver uma tarefa ou decidir o próximo passo. A recomendação deve mostrar o motivo, e a execução continua sujeita à autorização do usuário.
 
 ---
 
@@ -269,11 +250,11 @@ Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. SALE não ex
 
 ---
 
-# 14. Inteligência Artificial
+# 14. IA generativa opcional
 
-A IA deve respeitar as mesmas regras de domínio do restante do sistema.
+O sistema deve operar sem credenciais de um provedor de IA. Uma extensão futura poderá explicar um relatório ou resumir indicadores já calculados.
 
-Decisões:
-
-- IA não acessa nem modifica diretamente o banco.
-- IA deve utilizar os mesmos serviços de domínio, permissões e validações usados pelos demais fluxos do sistema.
+- Desabilitar a extensão, atingir o orçamento ou perder acesso ao provedor deve preservar os fluxos de gestão e as análises próprias.
+- Chamadas externas ficam fora das transações de negócio. O consumo deve ter limites por empresa.
+- O provedor recebe somente os dados necessários e autorizados. Credenciais, tokens e hashes ficam fora das solicitações.
+- A IA não acessa diretamente o banco. Uma ação sugerida passa pelos mesmos serviços de domínio, permissões e validações das operações humanas.

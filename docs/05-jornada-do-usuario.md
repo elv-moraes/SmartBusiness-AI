@@ -1,49 +1,31 @@
-# Jornada do Usuário
+# Jornada do usuário
 
-## Objetivo
+Estes fluxos orientam a construção do Business AI. Consulte o [roadmap](02-roadmap-de-desenvolvimento.md) para conferir quais etapas já estão disponíveis.
 
-Garantir que o primeiro contato do empreendedor com o SmartBusiness AI seja simples, intuitivo e orientado.
+## Primeiro acesso
 
----
+1. O empreendedor cria a conta, confirma o e-mail e cadastra a empresa.
+2. Informa o horário de funcionamento, o fuso horário e se vende produtos, presta serviços ou faz ambos.
+3. Escolhe uma tarefa inicial. Pode voltar às configurações depois.
 
-# Fluxo Inicial
+O cadastro deve funcionar com formulários e orientações curtas, sem exigir conversa com um assistente ou contratação de serviços de IA.
 
-1. Criar conta.
+## Comércio
 
-2. Confirmar e-mail.
+1. A pessoa responsável cria uma categoria e cadastra um produto com preço e estoque mínimo.
+2. Registra o saldo inicial como entrada de mercadoria.
+3. Ao vender, confere os itens e o pagamento. O sistema registra a baixa e preserva o histórico.
+4. Ao consultar os alertas, vê saldo e mínimo de cada item que precisa de atenção. A reposição depende de uma ação autorizada.
 
-3. Cadastrar empresa.
+## Prestação de serviços
 
-4. Configurar horário de funcionamento.
+1. O profissional cadastra um serviço, define preço e duração e reserva um horário para o cliente.
+2. Registra a conclusão do atendimento, os materiais efetivamente utilizados e o pagamento.
+3. Se o pagamento for parcial, acompanha o restante em contas a receber.
+4. Consulta os próximos horários e as pendências. Trabalhos sem materiais dispensam a etapa de estoque.
 
-5. Informar o segmento da empresa.
+## Antes de encerrar o expediente
 
-6. Responder perguntas do Assistente Inteligente.
+O painel deve apresentar o que ocorreu no dia, uma comparação com períodos anteriores e as pendências mais importantes. O usuário pode abrir os registros de origem para verificar cada número.
 
-7. Configuração automática do ambiente.
-
-8. Cadastro dos primeiros produtos.
-
-9. Primeira venda.
-
-10. Primeira recomendação da Inteligência Artificial.
-
----
-
-# Princípios
-
-- O sistema deve ser simples.
-
-- O usuário nunca deve se sentir perdido.
-
-- A IA deve orientar sempre que necessário.
-
-- O primeiro uso deve levar poucos minutos.
-
-- Toda configuração deverá gerar valor imediato para o empreendedor.
-
----
-
-# Filosofia
-
-O SmartBusiness AI deverá acompanhar o usuário desde o primeiro acesso, atuando como um consultor que auxilia na configuração do ambiente e na utilização das funcionalidades do sistema.
+A empresa escolhe se deseja receber um resumo próximo ao fechamento. O resumo usa os mesmos cálculos do painel e continua disponível com a IA generativa desativada.

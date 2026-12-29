@@ -4,7 +4,8 @@
 
 - O produto atual se chama Business AI.
 - O repositório/pasta ainda pode se chamar SmartBusiness-AI.
-- O sistema é um SaaS multiempresa de gestão para empreendedores.
+- O sistema é um SaaS multiempresa para pequenos comércios e prestadores de serviços.
+- Gestão, indicadores, alertas e previsões devem funcionar sem API de IA generativa. Qualquer integração generativa é futura, modular e opcional.
 - O backend usa NestJS + TypeScript.
 - O banco de dados usa PostgreSQL + Prisma.
 - O frontend planejado usa React + TypeScript + Vite + Tailwind CSS.
