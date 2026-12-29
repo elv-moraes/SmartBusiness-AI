@@ -1,6 +1,8 @@
 import {
   ConflictException,
   Injectable,
+  InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
@@ -13,6 +15,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
   private readonly publicUserSelect = {
     id: true,
     companyId: true,
@@ -28,9 +31,11 @@ export class UsersService {
 
   async create(dto: CreateUserDto & { companyId: string }) {
     const { companyId, name, email, role, password } = dto;
-    // Keep password hashing outside the interactive transaction.
-    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     try {
+      // Keep password hashing outside the interactive transaction.
+      const passwordHash = await argon2.hash(password, {
+        type: argon2.argon2id,
+      });
       return await this.prisma.withCompanyContext(companyId, async (tx) => {
         await this.ensureCompanyExists(tx, companyId);
         return tx.user.create({
@@ -39,7 +44,7 @@ export class UsersService {
         });
       });
     } catch (error: unknown) {
-      this.handlePrismaError(error);
+      this.handleWriteError(error, true);
     }
   }
 
@@ -67,11 +72,10 @@ export class UsersService {
 
   async update(id: string, companyId: string, dto: UpdateUserDto) {
     const { name, email, role, isActive, password } = dto;
-    const passwordHash = password
-      ? await argon2.hash(password, { type: argon2.argon2id })
-      : undefined;
-
     try {
+      const passwordHash = password
+        ? await argon2.hash(password, { type: argon2.argon2id })
+        : undefined;
       return await this.prisma.withCompanyContext(companyId, (tx) =>
         tx.user.update({
           where: { id, companyId },
@@ -80,7 +84,7 @@ export class UsersService {
         }),
       );
     } catch (error: unknown) {
-      this.handlePrismaError(error);
+      this.handleWriteError(error, password !== undefined);
     }
   }
 
@@ -99,20 +103,29 @@ export class UsersService {
     if (!company) throw new NotFoundException('Empresa não encontrada.');
   }
 
-  private handlePrismaError(error: unknown): never {
-    if (typeof error === 'object' && error !== null && 'code' in error) {
-      if (error.code === 'P2002') {
-        throw new ConflictException(
-          'Já existe um usuário cadastrado com este e-mail.',
-        );
-      }
-      if (error.code === 'P2003') {
-        throw new NotFoundException('Empresa não encontrada.');
-      }
-      if (error.code === 'P2025') {
-        throw new NotFoundException('Usuário não encontrado.');
-      }
+  private handleWriteError(error: unknown, writesPassword: boolean): never {
+    if (error instanceof NotFoundException) throw error;
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? error.code
+        : undefined;
+    if (code === 'P2002') {
+      throw new ConflictException(
+        'Já existe um usuário cadastrado com este e-mail.',
+      );
     }
-    throw error;
+    if (code === 'P2003') {
+      throw new NotFoundException('Empresa não encontrada.');
+    }
+    if (code === 'P2025') {
+      throw new NotFoundException('Usuário não encontrado.');
+    }
+    if (!writesPassword) throw error;
+
+    // Prisma errors can include the entire write payload, including passwordHash.
+    const diagnostic =
+      typeof code === 'string' && /^P\d{4}$/.test(code) ? ` (${code})` : '';
+    this.logger.error(`Falha ao salvar credenciais de usuário${diagnostic}.`);
+    throw new InternalServerErrorException();
   }
 }

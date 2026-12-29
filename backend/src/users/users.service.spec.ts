@@ -1,4 +1,10 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { inspect } from 'node:util';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon2 from 'argon2';
 import { UserRole } from '../generated/prisma/enums';
@@ -314,6 +320,48 @@ describe('UsersService', () => {
       service.update(userId, companyId, { email: publicUser.email }),
     ).rejects.toThrow(ConflictException);
   });
+
+  it.each(['create', 'update'] as const)(
+    'keeps sensitive Prisma error details out of logs and exceptions on %s',
+    async (method) => {
+      const marker = 'sensitive-hash-marker';
+      const password = 'test-only-input';
+      const error = Object.assign(
+        new Error('Invalid invocation with passwordHash=' + marker),
+        {
+          code: method === 'create' ? 'P2024' : marker,
+        },
+      );
+      const log = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+      try {
+        argon2Mock.hash.mockResolvedValueOnce(marker);
+        tx.user[method].mockRejectedValueOnce(error);
+        if (method === 'create') {
+          tx.company.findUnique.mockResolvedValueOnce({ id: companyId });
+        }
+        const result =
+          method === 'create'
+            ? service.create({
+                companyId,
+                name: 'Test',
+                email: publicUser.email,
+                password,
+              })
+            : service.update(userId, companyId, { password });
+        const failure: unknown = await result.catch((cause: unknown) => cause);
+        expect(failure).toBeInstanceOf(InternalServerErrorException);
+        expect(log).toHaveBeenCalledTimes(1);
+        const output = inspect([failure, log.mock.calls], { depth: null });
+        if (method === 'create') expect(output).toContain('P2024');
+        expect(output.includes(marker)).toBe(false);
+        expect(output.includes(password)).toBe(false);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
 
   it('does not forward companyId or passwordHash from an update payload', async () => {
     const payload = {

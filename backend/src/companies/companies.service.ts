@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 
@@ -28,13 +32,16 @@ export class CompaniesService {
         }),
       );
     } catch (error: unknown) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2025'
-      ) {
-        throw new NotFoundException('Empresa não encontrada.');
+      if (typeof error === 'object' && error !== null && 'code' in error) {
+        if (error.code === 'P2025') {
+          throw new NotFoundException('Empresa não encontrada.');
+        }
+        // Document is the only editable unique field on a company.
+        if (error.code === 'P2002' && dto.document != null) {
+          throw new ConflictException(
+            'Já existe uma empresa cadastrada com este documento.',
+          );
+        }
       }
       throw error;
     }

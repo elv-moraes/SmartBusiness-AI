@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
 import { CompaniesService } from './companies.service';
@@ -61,6 +61,13 @@ describe('CompaniesService', () => {
     await expect(service.update(companyId, { name: 'Test' })).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('returns a conflict for an already registered document', async () => {
+    tx.company.update.mockRejectedValueOnce({ code: 'P2002' });
+    await expect(
+      service.update(companyId, { document: '123456789' }),
+    ).rejects.toThrow(ConflictException);
   });
 
   it('propagates unexpected errors', async () => {

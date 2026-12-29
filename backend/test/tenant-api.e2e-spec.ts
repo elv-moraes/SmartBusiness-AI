@@ -8,6 +8,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { UsersService } from '../src/users/users.service';
 import {
   assertLocalTestDatabase,
   createTenantFixtures,
@@ -234,6 +235,46 @@ describe('Login and authenticated tenant endpoints (local PostgreSQL)', () => {
     );
   });
 
+  it('rejects a null role before creating a user or hashing the password', async () => {
+    const create = jest.spyOn(app.get(UsersService), 'create');
+    try {
+      const result = await api()
+        .post('/users')
+        .auth(tokenA, bearer)
+        .send({
+          name: 'Test',
+          email: randomUUID() + '@example.com',
+          password,
+          role: null,
+        })
+        .expect(400);
+      expect(create.mock.calls.length).toBe(0);
+      expect(result.text.includes(password)).toBe(false);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it.each(['name', 'email', 'role', 'isActive', 'password'])(
+    'rejects null %s before user lookup or password hashing for any tenant',
+    async (field) => {
+      const update = jest.spyOn(app.get(UsersService), 'update');
+      try {
+        for (const id of [ownerA.id, ownerB.id, randomUUID()]) {
+          const result = await api()
+            .patch('/users/' + id)
+            .auth(tokenA, bearer)
+            .send({ password, [field]: null })
+            .expect(400);
+          expect(result.text.includes(password)).toBe(false);
+        }
+        expect(update.mock.calls.length).toBe(0);
+      } finally {
+        update.mockRestore();
+      }
+    },
+  );
+
   it('returns 409 for globally duplicated emails without returning the other user', async () => {
     for (const response of [
       await api()
@@ -354,6 +395,59 @@ describe('Login and authenticated tenant endpoints (local PostgreSQL)', () => {
       .delete('/companies/' + a)
       .auth(tokenA, bearer)
       .expect(404);
+  });
+
+  it('rejects a null company name and allows clearing nullable fields', async () => {
+    const path = '/companies/me';
+    const details = {
+      document: randomUUID().slice(0, 24),
+      email: 'test@example.com',
+      phone: '12345678',
+    };
+    const saved = await api()
+      .patch(path)
+      .auth(tokenA, bearer)
+      .send(details)
+      .expect(200);
+    expect(saved.body as unknown).toMatchObject(details);
+    await api()
+      .patch(path)
+      .auth(tokenA, bearer)
+      .send({ name: null })
+      .expect(400);
+    const cleared = { document: null, email: null, phone: null };
+    const result = await api()
+      .patch(path)
+      .auth(tokenA, bearer)
+      .send(cleared)
+      .expect(200);
+    expect(result.body as unknown).toMatchObject({
+      ...cleared,
+      name: (saved.body as { name: string }).name,
+    });
+  });
+
+  it('returns 409 on a duplicate document without changing either company', async () => {
+    const path = '/companies/me';
+    const document = randomUUID().slice(0, 24);
+    const originalA = await api().get(path).auth(tokenA, bearer).expect(200);
+    const originalB = await api()
+      .patch(path)
+      .auth(tokenB, bearer)
+      .send({ document })
+      .expect(200);
+    await api()
+      .patch(path)
+      .auth(tokenA, bearer)
+      .send({ document, name: 'Must roll back' })
+      .expect(409)
+      .expect({
+        statusCode: 409,
+        error: 'Conflict',
+        message: 'Já existe uma empresa cadastrada com este documento.',
+      });
+    await api().get(path).auth(tokenA, bearer).expect(200, originalA.body);
+    await api().get(path).auth(tokenB, bearer).expect(200, originalB.body);
   });
 
   it('rejects body company overrides and password hashes', async () => {

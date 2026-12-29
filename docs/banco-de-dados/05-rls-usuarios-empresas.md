@@ -27,6 +27,13 @@ As políticas comparam `NULLIF(current_setting('app.company_id', true), '')::uui
 
 A busca de referências no código confirmou que somente `findOne` e `update` de `CompaniesService` tinham consumidores na aplicação. Os antigos métodos de criação, listagem global e remoção e o DTO de criação foram retirados. A consulta de `/companies/me` exige autenticação. Sua edição e todas as rotas de `/users` exigem OWNER. Alterações e desativações de usuários filtram por ID e empresa na própria escrita. A API responde 404 se o registro não estiver visível e 409 para e-mail duplicado.
 
+## Validação e tratamento de erros
+
+- Em `POST /users`, omitir o papel utiliza o padrão `EMPLOYEE`. Enviar `role: null` resulta em 400.
+- Em `PATCH /users/:id`, campos omitidos permanecem inalterados. A API rejeita valores nulos com 400 antes de consultar o usuário ou calcular o hash da senha. Com dados válidos, um ID inexistente ou de outra empresa continua retornando 404.
+- Ao gravar credenciais, o serviço trata erros inesperados sem repassar a mensagem ou os argumentos do Prisma ao log. O diagnóstico pode incluir um código de erro no formato `P0000`.
+- Em `PATCH /companies/me`, o nome não aceita `null`. Documento, e-mail e telefone podem ser limpos com `null`. Um documento já cadastrado gera 409 e preserva os demais campos de ambas as empresas.
+
 ## Limites da proteção
 
 - A aplicação é responsável por validar o JWT e definir o contexto correto. RLS reduz os efeitos de um filtro esquecido. Quem tiver acesso SQL arbitrário com a credencial de runtime pode definir o contexto e invocar a função de login por e-mail. Essa credencial e o retorno da função são sensíveis.
@@ -60,7 +67,7 @@ npm.cmd run build
 
 Os testes de [PostgreSQL](../../backend/test/tenant-rls.e2e-spec.ts) conferem papéis, privilégios, políticas, assinatura da função, isolamento, concorrência e reutilização de conexões. Os testes de [HTTP](../../backend/test/tenant-api.e2e-spec.ts) usam a API com validação, Argon2, JWT e guards reais. O [helper de testes](../../backend/test/support/tenant-fixtures.ts) cria duas empresas com UUIDs novos. A limpeza transacional usa somente os dois IDs gerados e remove os registros dependentes antes das empresas. A interrupção abrupta pode impedir a limpeza.
 
-Em PostgreSQL 18.4 isolado passaram 186 testes unitários e 83 de integração/HTTP. A segunda execução dos 83 testes em ordem aleatória também passou. Foram conferidos os nove checksums e o diff estrutural vazio. Em um ensaio adicional de atualização, duas empresas, duas contas e duas categorias preexistentes permaneceram inalteradas. As duas contas puderam entrar e consultar apenas os usuários da própria empresa.
+Em PostgreSQL 18.4 isolado passaram 189 testes unitários e 91 de integração/HTTP. Os testes de integração também passaram em ordem aleatória e em paralelo. Foram conferidos os nove checksums e o diff estrutural vazio. Em um ensaio adicional de atualização, duas empresas, duas contas e duas categorias preexistentes permaneceram inalteradas. As duas contas puderam entrar e consultar apenas os usuários da própria empresa.
 
 ## Referências
 

@@ -2,10 +2,10 @@ import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
-  IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { UserRole } from '../../generated/prisma/enums';
 
@@ -34,7 +34,7 @@ export class CreateUserDto {
   @MaxLength(128)
   password: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsEnum(UserRole)
   role?: UserRole;
 }
