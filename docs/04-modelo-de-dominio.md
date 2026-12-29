@@ -1,177 +1,41 @@
-# Modelo de Domínio
+# Modelo de domínio do Business AI
 
-## Objetivo
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. Clientes, agenda, vendas e financeiro ainda estão em planejamento.
 
-O modelo de domínio descreve as principais entidades do SmartBusiness AI e como elas se relacionam.
+## Empresa e usuário
 
-Este documento servirá como base para a modelagem do banco de dados e para o desenvolvimento da aplicação.
+A empresa delimita os dados que cada pessoa pode consultar ou modificar. O usuário autenticado pertence a uma empresa e atua conforme seu perfil de proprietário, gerente ou funcionário. Os dados usados em relatórios e recomendações respeitam a mesma divisão.
 
----
+## Cliente e fornecedor
 
-# Princípio
+O cliente pode comprar produtos, contratar serviços ou fazer ambos. Seu histórico reúne compras, atendimentos e pagamentos. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
 
-O SmartBusiness AI não é apenas um sistema de gestão.
+## Categoria, produto e movimentação
 
-Seu objetivo é compreender o funcionamento da empresa para oferecer recomendações inteligentes ao empreendedor.
+A categoria agrupa produtos da mesma empresa. O produto tem preço de venda, custo de compra opcional, saldo e estoque mínimo. Uma análise de margem requer informações de custo.
 
-Por esse motivo, todas as entidades foram projetadas pensando na geração de conhecimento para a Inteligência Artificial.
+O saldo inicia em zero. Entradas, ajustes, perdas e devoluções geram movimentações com autor e saldos anterior e posterior. Futuras saídas por venda e seus estornos precisarão manter o mesmo histórico auditável.
 
----
+## Serviço e atendimento
 
-# Principais Entidades
+O serviço define o trabalho oferecido, como um corte de cabelo ou um reparo. O atendimento registra quando o trabalho foi agendado, para quem, por qual profissional e em que situação se encontra.
 
-## Empresa
+Agendar um horário não movimenta o estoque. Ao registrar o consumo de materiais, cada saída física precisa de uma movimentação vinculada à operação de origem. A mão de obra não possui saldo em estoque.
 
-Representa a empresa que utiliza o sistema.
+## Venda e itens
 
-Cada empresa possui seus próprios usuários, clientes, produtos, vendas e informações financeiras.
+Uma venda poderá reunir produtos e serviços. Cada item deverá preservar quantidade e preço na data da operação. Uma mudança posterior no catálogo deve manter intacto o histórico.
 
-Os dados de uma empresa nunca poderão ser acessados por outra.
+Se a mesma peça aparecer no atendimento e na cobrança, o sistema deverá vincular ambos ao mesmo consumo. Ao faturar, somente os itens físicos ainda sem baixa geram uma saída. Em caso de cancelamento, apenas o material que efetivamente voltou ao estoque gera uma movimentação de retorno vinculada à saída original.
 
----
+## Pagamentos e movimentações financeiras
 
-## Usuário
+Um atendimento faturado e a venda que o representa compartilham uma única cobrança. Ela pode receber vários pagamentos em dinheiro, PIX, cartão ou transferência. Cada recebimento confirmado reduz o saldo em aberto e gera uma única entrada de caixa. O valor restante aparece em contas a receber. As despesas futuras alimentam contas a pagar.
 
-Pessoa autorizada a utilizar o sistema.
+Se a cobrança de R$ 200 receber R$ 80 hoje e R$ 120 amanhã, o negócio registra uma operação de R$ 200 e duas entradas de caixa em datas distintas. Repetir a confirmação do mesmo pagamento deve preservar os valores já registrados.
 
-Exemplos:
+## Indicadores, alertas e recomendações
 
-- Proprietário
-- Gerente
-- Funcionário
+Os registros da empresa permitem calcular indicadores e reconhecer situações que requerem atenção. O cálculo de estoque baixo usa o saldo e o mínimo do produto. Uma análise de queda nas vendas precisa de dois períodos comparáveis.
 
-No futuro existirão diferentes níveis de permissão.
-
----
-
-## Cliente
-
-Pessoa ou empresa que realiza compras.
-
-O sistema armazenará seu histórico para permitir análises inteligentes da IA.
-
----
-
-## Fornecedor
-
-Empresa responsável pelo fornecimento de produtos.
-
-Será utilizado em compras futuras e na reposição automática de estoque.
-
----
-
-## Categoria
-
-Organiza os produtos em grupos.
-
-Exemplo:
-
-- Bebidas
-- Limpeza
-- Padaria
-- Higiene
-
----
-
-## Produto
-
-Representa um item comercializado.
-
-Cada produto possuirá informações como:
-
-- preço de compra
-- preço de venda
-- margem de lucro
-- estoque atual
-- estoque mínimo
-
----
-
-## Venda
-
-Representa uma venda realizada.
-
-Uma venda poderá possuir vários produtos.
-
----
-
-## Item da Venda
-
-Cada produto vendido será registrado individualmente.
-
-Isso permitirá estatísticas detalhadas e análises da IA.
-
----
-
-## Pagamento
-
-Representa a forma como uma venda foi paga.
-
-Exemplos:
-
-- PIX
-- Dinheiro
-- Cartão
-- Transferência
-
-No futuro uma venda poderá possuir mais de um pagamento.
-
----
-
-## Movimentação de Estoque
-
-Todo movimento de estoque será registrado.
-
-Exemplos:
-
-- Compra
-- Venda
-- Ajuste
-- Perda
-- Devolução
-
-O estoque nunca será alterado sem gerar uma movimentação.
-
----
-
-## Movimentação Financeira
-
-Toda entrada e saída financeira será registrada.
-
-Isso permitirá rastreabilidade e geração de relatórios completos.
-
----
-
-## Conta a Pagar
-
-Representa despesas futuras da empresa.
-
----
-
-## Conta a Receber
-
-Representa valores que ainda serão recebidos.
-
----
-
-## Alerta da IA
-
-Representa recomendações geradas automaticamente pela Inteligência Artificial.
-
-Exemplos:
-
-- Estoque baixo
-- Queda nas vendas
-- Cliente inativo
-- Aumento nas despesas
-- Oportunidade de promoção
-
----
-
-# Filosofia
-
-Cada entidade existe para cumprir dois objetivos.
-
-1. Registrar corretamente a operação da empresa.
-
-2. Produzir informações que permitam à Inteligência Artificial ajudar o empreendedor na tomada de decisões.
+O alerta pertence à empresa do usuário autenticado e indica o registro ou período analisado e a regra acionada. Uma recomendação sugere uma ação. Sua execução exige permissão e passa pelos serviços de domínio. Uma explicação por IA generativa poderá complementar a apresentação no futuro.
