@@ -12,9 +12,11 @@ O backend em NestJS, TypeScript, Prisma e PostgreSQL oferece autenticação, per
 
 A [venda de produtos](docs/especificacoes/05-vendas.md) guarda os preços da operação, calcula o desconto e atualiza o estoque. O cancelamento preserva o histórico e registra quais itens voltaram. Há testes de isolamento entre empresas e de vendas simultâneas.
 
+O [cadastro de clientes](docs/especificacoes/06-clientes.md) reúne contatos, anotações e histórico de compras. Proprietários e gerentes podem consultar quanto cada cliente comprou e há quantos dias fez a última compra. A identificação do cliente é opcional na venda.
+
 ## O que está planejado
 
-- Clientes, fornecedores, serviços e agenda.
+- Fornecedores, serviços, agenda e histórico de atendimentos.
 - Vendas de serviços, pagamentos, despesas e contas a receber.
 - Painel de indicadores, relatórios, previsões e recomendações explicáveis.
 - Interface web em React, TypeScript, Vite e Tailwind CSS.

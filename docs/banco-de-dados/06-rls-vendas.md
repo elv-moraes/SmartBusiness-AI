@@ -6,7 +6,7 @@ A [API de Vendas](../especificacoes/05-vendas.md) usa o mesmo contexto transacio
 
 | Tabela | Dados e restrições principais |
 | --- | --- |
-| `sales` | Empresa, autor, chave única por empresa, data e valores originais. O total é igual ao subtotal menos o desconto. |
+| `sales` | Empresa, autor, [cliente opcional da própria empresa](07-rls-clientes.md), chave única por empresa, data e valores originais. O total é igual ao subtotal menos o desconto. |
 | `sale_items` | Uma linha por empresa, venda e produto. O nome e o preço vêm do catálogo. A quantidade é positiva e o valor da linha corresponde ao preço multiplicado pela quantidade. |
 | `sale_cancellations` | No máximo um cancelamento por empresa e venda. Inclui motivo, autor, data e chave única por empresa. Sua existência determina a situação da venda. |
 | `stock_movements` | O campo opcional `sale_id` é obrigatório para `SALE` e `SALE_RETURN` e fica vazio nos tipos manuais. A chave estrangeira composta identifica a linha da venda na mesma empresa. |
@@ -29,7 +29,7 @@ Em todas as rotas de Vendas, o serviço verifica a conta ativa, o vínculo com a
 As escritas em Vendas e nas movimentações manuais usam `READ COMMITTED` explicitamente. Assim, depois de esperar pela trava de uma chave, a próxima consulta vê a operação que acabou de ser confirmada. A lista e o detalhe de Vendas usam `REPEATABLE READ` para ler todos os dados no mesmo instante lógico.
 
 1. O serviço serializa a chave por empresa e operação com uma trava transacional. Reenvios válidos reutilizam o registro. Se a operação falhar, o rollback libera a chave.
-2. O PostgreSQL bloqueia os produtos da empresa em ordem de UUID durante a leitura do preço e do estado de ativação. Os valores são calculados em centavos. O preço unitário usa `DECIMAL(12,2)` e os totais usam `DECIMAL(24,2)`.
+2. Na venda identificada, o serviço primeiro valida e bloqueia o cadastro ativo do cliente com `FOR SHARE`. Em seguida, o PostgreSQL bloqueia os produtos da empresa em ordem de UUID durante a leitura do preço e do estado de ativação. Os valores são calculados em centavos. O preço unitário usa `DECIMAL(12,2)` e os totais usam `DECIMAL(24,2)`.
 3. O serviço de estoque recebe a transação de Vendas. Cada atualização condicional verifica saldo ou capacidade no próprio UPDATE. O novo saldo vem de RETURNING. A versão dos metadados permanece inalterada.
 4. Venda, itens, alterações de saldo e histórico são confirmados juntos. Cada movimentação tem uma chave interna própria. Reenvios da venda são comparados no nível do comando inteiro.
 5. O cancelamento também serializa o identificador da venda para impedir duplicação com chaves diferentes. O serviço grava as reposições antes de inserir o cancelamento que encerra a venda. Os autores da venda e do cancelamento podem ser diferentes. Se a lista de devoluções for vazia, o serviço registra apenas o cancelamento.

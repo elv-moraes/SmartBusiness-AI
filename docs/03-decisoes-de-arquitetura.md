@@ -105,14 +105,14 @@ Decisões:
 
 - `companyId` continua vindo do usuário autenticado.
 - Services continuam filtrando dados por `companyId`.
-- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `sales`, `sale_items` e `sale_cancellations`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
+- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `customers`, `sales`, `sale_items` e `sale_cancellations`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
 - O runtime não é proprietário das tabelas, não é superusuário e não tem `BYPASSRLS`. O proprietário continua privilegiado porque `FORCE ROW LEVEL SECURITY` fica desabilitado.
 - Em `companies`, compara-se `id` ao contexto da transação. Nas demais tabelas, compara-se `company_id`. A expressão `NULLIF(current_setting('app.company_id', true), '')::uuid` nega acesso quando o contexto falta ou está vazio.
-- A cobertura inclui as oito tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
+- A cobertura inclui as nove tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
 
 ## 10.1. Contexto transacional multiempresa
 
-O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas oito tabelas.
+O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas nove tabelas.
 
 Decisões:
 
@@ -189,7 +189,7 @@ O acesso direto a `users.password_hash` por SELECT está revogado para a aplica�
 
 ## 10.7. Revalidação de permissões
 
-Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque e Vendas usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
+Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque, Clientes e Vendas usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
 
 O helper abre `withCompanyContext` e consulta a conta pelo identificador `sub` e pela empresa do JWT. O serviço só prossegue quando a conta está ativa e o perfil atual e o perfil assinado permitem a ação. Os filtros de empresa e as políticas de RLS continuam em vigor.
 
@@ -204,6 +204,12 @@ Para editar ou desativar um usuário, o serviço primeiro confere a conta de que
 Quando o pedido inclui uma senha, uma consulta prévia de autorização evita calcular o hash para quem já perdeu o acesso. O Argon2 roda fora das transações. A escrita sempre confere as permissões novamente, pois o perfil pode mudar durante o cálculo.
 
 Os [testes de permissões](../backend/test/permissions.e2e-spec.ts) exercitam as rotas protegidas, o isolamento entre empresas e a concorrência. Os [limites da revalidação](banco-de-dados/05-rls-usuarios-empresas.md) também se aplicam a tokens ainda válidos.
+
+## 10.8. Clientes e histórico de compras
+
+O cadastro admite homônimos e contatos compartilhados. A venda pode ficar sem identificação ou referenciar um cliente ativo da mesma empresa. A chave de idempotência considera esse vínculo. Desativar o cliente mantém o histórico e permite cancelar vendas anteriores. O [contrato de Clientes](especificacoes/06-clientes.md) detalha o resumo de compras concluídas.
+
+O helper `withActor` permite verificar o acesso a campos individuais usando as mesmas permissões do token e da conta consultada na transação. Somente proprietários e gerentes podem acessar o cadastro, ver o vínculo ou filtrar por cliente. A venda não copia nome, dados de contato ou anotações do cadastro. Consulte as [políticas e restrições de Clientes](banco-de-dados/07-rls-clientes.md).
 
 ---
 
@@ -265,7 +271,7 @@ Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. A criação 
 
 ## 13.2. Venda direta de produtos
 
-O serviço de Vendas bloqueia os produtos em ordem de UUID ao ler seus preços. A operação usa um único `TransactionClient` para persistir o comprovante interno, os itens, a baixa condicional e as movimentações. Falhas revertem toda a operação. Os cálculos usam centavos inteiros com `bigint` e os valores da API usam texto decimal.
+Quando a venda identifica um cliente, o serviço valida a empresa e bloqueia o cadastro ativo com `FOR SHARE`. O serviço de Vendas bloqueia os produtos em ordem de UUID ao ler seus preços. A operação usa um único `TransactionClient` para persistir o comprovante interno, os itens, a baixa condicional e as movimentações. Falhas revertem toda a operação. Os cálculos usam centavos inteiros com `bigint` e os valores da API usam texto decimal.
 
 Cada empresa possui um espaço de chaves para vendas e outro para cancelamentos. A repetição do mesmo comando devolve a situação atual da venda. O cancelamento mantém o registro original e repõe somente as quantidades explicitamente devolvidas. O [contrato de Vendas](especificacoes/05-vendas.md) e as [regras do banco](banco-de-dados/06-rls-vendas.md) descrevem os limites desta etapa.
 

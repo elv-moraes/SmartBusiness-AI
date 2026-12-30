@@ -13,6 +13,8 @@ Todas as rotas exigem JWT. O servidor extrai a empresa e o autor da identidade a
 | `GET /sales/:id` | Consultar | Consultar |
 | `POST /sales/:id/cancel` | Cancelar | Proibido |
 
+`OWNER` e `MANAGER` podem identificar o comprador na venda. Só esses perfis recebem `customerId` quando há vínculo e podem filtrar o histórico por cliente. A API aplica a regra ao perfil do token e ao perfil atual da conta. As respostas de Vendas não incluem os contatos ou as anotações do cadastro.
+
 Não há rotas de edição ou exclusão. Os dois comandos POST exigem o cabeçalho `Idempotency-Key` com 1 a 128 caracteres ASCII visíveis, sem espaços. Use uma chave nova para cada operação e repita a mesma chave ao reenviar a requisição.
 
 ## Registrar
@@ -28,6 +30,8 @@ O corpo aceita de 1 a 100 produtos diferentes, identificados por UUID v4. A quan
   "discount": "1.50"
 }
 ```
+
+Para identificar o comprador, acrescente `customerId` ao corpo do exemplo com o UUID v4 de um [cliente](06-clientes.md) ativo da mesma empresa. Para uma venda de balcão, omita o campo. O vínculo permanece o mesmo após a venda. A desativação posterior do cliente permite reenvio e cancelamento da compra já registrada.
 
 O desconto é um valor fixo sobre a venda inteira. É opcional, vale zero por padrão e vai até o subtotal. Use texto decimal com ponto e até duas casas. Se os preços forem R$ 5,00 e R$ 2,25, o subtotal será R$ 16,75 e o total será R$ 15,25.
 
@@ -51,8 +55,8 @@ Cada produto pode aparecer uma vez e até a quantidade vendida. Uma lista vazia 
 ## Reenvios e histórico
 
 - Cada empresa tem um conjunto de chaves para registro e outro para cancelamento. Reenviar o mesmo comando devolve o detalhe atual com os autores originais. Uma venda já cancelada continua cancelada.
-- Ordem dos produtos, caixa das letras dos UUIDs e zeros decimais equivalentes não alteram o comando. Mudanças de desconto, itens, quantidade ou motivo resultam em 409 ao reutilizar a chave.
-- `GET /sales` aceita `page` e `limit` com padrões 1 e 20, limite máximo 100. Filtre por `status` (`COMPLETED` ou `CANCELLED`), `productId`, `startDate` e `endDate`. As datas se referem à criação da venda e incluem os extremos. Use ISO 8601 com horário e fuso explícito.
+- Ordem dos produtos, caixa das letras dos UUIDs e zeros decimais equivalentes não alteram o comando. Mudanças de cliente, desconto, itens, quantidade ou motivo resultam em 409 ao reutilizar a chave.
+- `GET /sales` aceita `page` e `limit` com padrões 1 e 20, limite máximo 100. Filtre por `status` (`COMPLETED` ou `CANCELLED`), `productId`, `customerId` (somente gestão), `startDate` e `endDate`. As datas se referem à criação da venda e incluem os extremos. Use ISO 8601 com horário e fuso explícito.
 - A lista retorna resumos em `data` por data de criação e UUID decrescentes. `meta` contém `page`, `limit`, `total` e `totalPages`. Consulte o detalhe para obter os itens e o motivo do cancelamento.
 - A [consulta de estoque baixo](04-alertas-de-estoque.md) reflete o novo saldo após a confirmação da transação.
 
@@ -63,7 +67,7 @@ Cada produto pode aparecer uma vez e até a quantidade vendida. Uma lista vazia 
 | 400 | Chave ausente ou inválida, dados inválidos, desconto excessivo ou devolução incompatível |
 | 401 | Autenticação ausente ou inválida, conta inativa ou sem vínculo com a empresa do token |
 | 403 | Perfil do token ou da conta sem permissão para a ação |
-| 404 | Produto ou venda inexistente ou de outra empresa |
-| 409 | Produto inativo, saldo insuficiente, limite de estoque excedido, chave conflitante ou novo cancelamento de venda cancelada |
+| 404 | Produto, cliente ou venda inexistente ou de outra empresa |
+| 409 | Produto ou cliente inativo, saldo insuficiente, limite de estoque excedido, chave conflitante ou novo cancelamento de venda cancelada |
 
 Se um produto falhar, o banco desfaz os lançamentos de todos os itens. Uma tentativa que falhou deixa a chave disponível para nova tentativa. Consulte as [regras de integridade e isolamento](../banco-de-dados/06-rls-vendas.md).

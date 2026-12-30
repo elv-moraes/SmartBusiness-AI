@@ -34,6 +34,10 @@ export class SaleLineDto {
 }
 
 export class CreateSaleDto {
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsUUID('4')
+  customerId?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
@@ -66,6 +70,10 @@ export class CancelSaleDto {
 }
 
 export class ListSalesDto extends PaginationDto {
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsUUID('4')
+  customerId?: string;
+
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsIn(['COMPLETED', 'CANCELLED'])
   status?: 'COMPLETED' | 'CANCELLED';

@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { JwtPayload } from '../auth/jwt-payload.interface';
-import { manageAccess, readAccess } from '../auth/permissions';
+import { manageAccess, managementRead, readAccess } from '../auth/permissions';
 import { withActor } from '../auth/with-actor';
 import { Prisma, type Sale } from '../generated/prisma/client';
 import {
@@ -43,9 +43,13 @@ function details(companyId: string) {
 }
 type Receipt = Prisma.SaleGetPayload<{ include: ReturnType<typeof details> }>;
 
-function summary(sale: Sale & { cancellation: { saleId: string } | null }) {
+function summary(
+  sale: Sale & { cancellation: { saleId: string } | null },
+  showCustomer: boolean,
+) {
   return {
     id: sale.id,
+    ...(showCustomer && sale.customerId ? { customerId: sale.customerId } : {}),
     createdAt: sale.createdAt,
     createdByUserId: sale.createdByUserId,
     status: sale.cancellation ? 'CANCELLED' : 'COMPLETED',
@@ -55,10 +59,10 @@ function summary(sale: Sale & { cancellation: { saleId: string } | null }) {
   };
 }
 
-function receipt(sale: Receipt) {
+function receipt(sale: Receipt, showCustomer: boolean) {
   const cancel = sale.cancellation;
   return {
-    ...summary(sale),
+    ...summary(sale, showCustomer),
     items: sale.items.map((item) => {
       const outgoing = item.movements.find((m) => m.type === 'SALE');
       const returned = item.movements.find((m) => m.type === 'SALE_RETURN');
@@ -93,6 +97,7 @@ export class SalesService {
   create(actor: JwtPayload, key: string, dto: CreateSaleDto) {
     const lines = normalizedLines(dto.items);
     const discount = cents(dto.discount ?? '0');
+    const customerId = dto.customerId?.toLowerCase() ?? null;
     return withActor(
       this.prisma,
       actor,
@@ -108,6 +113,7 @@ export class SalesService {
           await this.lock(tx, companyId, 'sale', existing.id);
           const previous = await this.requireSale(tx, companyId, existing.id);
           if (
+            previous.customerId !== customerId ||
             !sameLines(lines, previous.items) ||
             cents(previous.discount.toFixed(2)) !== discount
           ) {
@@ -115,7 +121,19 @@ export class SalesService {
               'Idempotency-Key já utilizada com outro comando.',
             );
           }
-          return receipt(previous);
+          return receipt(previous, true);
+        }
+
+        // Only new sales require an active customer. Serialize deactivation
+        // with checkout before taking any product locks.
+        if (customerId) {
+          const [customer] = await tx.$queryRaw<{ active: boolean }[]>`
+            SELECT is_active AS active FROM public.customers
+            WHERE company_id = ${companyId}::uuid AND id = ${customerId}::uuid
+            FOR SHARE
+          `;
+          if (!customer) throw new NotFoundException('Cliente não encontrado.');
+          if (!customer.active) throw new ConflictException('Cliente inativo.');
         }
 
         // Freeze the price, name and active flag until both the receipt and
@@ -131,6 +149,7 @@ export class SalesService {
         const sale = await tx.sale.create({
           data: {
             companyId,
+            customerId,
             createdByUserId: actor.sub,
             idempotencyKey: key,
             ...amounts,
@@ -148,7 +167,7 @@ export class SalesService {
           'SALE',
           lines,
         );
-        return receipt(await this.requireSale(tx, companyId, sale.id));
+        return receipt(await this.requireSale(tx, companyId, sale.id), true);
       },
     );
   }
@@ -166,7 +185,7 @@ export class SalesService {
         await this.lock(tx, companyId, 'sale', saleId.toLowerCase());
         const sale = await this.requireSale(tx, companyId, saleId);
         if (sale.cancellation) {
-          const previous = receipt(sale);
+          const previous = receipt(sale, true);
           const returned = previous.items
             .filter((i) => i.returnedQuantity > 0)
             .map((i) => ({
@@ -219,14 +238,18 @@ export class SalesService {
             reason: dto.reason,
           },
         });
-        return receipt(await this.requireSale(tx, companyId, saleId));
+        return receipt(await this.requireSale(tx, companyId, saleId), true);
       },
     );
   }
 
   findOne(actor: JwtPayload, id: string) {
-    return withActor(this.prisma, actor, readAccess, async (tx, companyId) =>
-      receipt(await this.requireSale(tx, companyId, id)),
+    return withActor(
+      this.prisma,
+      actor,
+      readAccess,
+      async (tx, companyId, can) =>
+        receipt(await this.requireSale(tx, companyId, id), can(managementRead)),
     );
   }
 
@@ -241,9 +264,12 @@ export class SalesService {
     ) {
       throw new BadRequestException('Período de venda inválido.');
     }
-    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
+    const access = query.customerId ? managementRead : readAccess;
+    return withActor(this.prisma, actor, access, async (tx, companyId, can) => {
+      const showCustomer = can(managementRead);
       const where: Prisma.SaleWhereInput = {
         companyId,
+        customerId: query.customerId,
         createdAt: { gte, lte },
         items: productId ? { some: { companyId, productId } } : undefined,
         cancellation: status
@@ -261,7 +287,7 @@ export class SalesService {
       });
       const total = await tx.sale.count({ where });
       return {
-        data: rows.map(summary),
+        data: rows.map((row) => summary(row, showCustomer)),
         meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       };
     });

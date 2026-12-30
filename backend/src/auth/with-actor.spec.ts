@@ -1,7 +1,12 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { UserRole } from '../generated/prisma/enums';
 import type { PrismaService } from '../prisma/prisma.service';
-import { manageAccess, ownerWrite, readAccess } from './permissions';
+import {
+  manageAccess,
+  managementRead,
+  ownerWrite,
+  readAccess,
+} from './permissions';
 import { withActor } from './with-actor';
 
 describe('withActor', () => {
@@ -44,7 +49,31 @@ describe('withActor', () => {
         expect.any(Function),
         { isolationLevel },
       );
-      expect(run).toHaveBeenCalledWith(tx, actor.companyId);
+      expect(run).toHaveBeenCalledWith(
+        tx,
+        actor.companyId,
+        expect.any(Function),
+      );
+    },
+  );
+
+  it.each([
+    [UserRole.MANAGER, UserRole.OWNER, true],
+    [UserRole.OWNER, UserRole.EMPLOYEE, false],
+    [UserRole.EMPLOYEE, UserRole.MANAGER, false],
+  ] as const)(
+    'limits optional fields to permissions shared by %s and %s',
+    async (signed, live, expected) => {
+      const { tx, prisma } = setup();
+      tx.$queryRaw.mockResolvedValue([{ id: actor.sub, role: live }]);
+      const result = await withActor(
+        prisma,
+        { ...actor, role: signed },
+        readAccess,
+        (_tx, _company, can) => Promise.resolve(can(managementRead)),
+      );
+      expect(result).toBe(expected);
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     },
   );
 
