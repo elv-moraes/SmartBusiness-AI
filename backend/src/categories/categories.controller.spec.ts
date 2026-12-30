@@ -75,7 +75,10 @@ describe('CategoriesController', () => {
 
     await expect(controller.create(request, dto)).resolves.toEqual(result);
 
-    expect(categoriesServiceMock.create).toHaveBeenCalledWith(companyId, dto);
+    expect(categoriesServiceMock.create).toHaveBeenCalledWith(
+      request.user,
+      dto,
+    );
   });
 
   it('should delegate category listing using companyId from JWT', async () => {
@@ -91,7 +94,7 @@ describe('CategoriesController', () => {
 
     await expect(controller.findAll(request)).resolves.toEqual(result);
 
-    expect(categoriesServiceMock.findAll).toHaveBeenCalledWith(companyId);
+    expect(categoriesServiceMock.findAll).toHaveBeenCalledWith(request.user);
   });
 
   it('should delegate category lookup using id and companyId from JWT', async () => {
@@ -109,7 +112,7 @@ describe('CategoriesController', () => {
 
     expect(categoriesServiceMock.findOne).toHaveBeenCalledWith(
       categoryId,
-      companyId,
+      request.user,
     );
   });
 
@@ -132,7 +135,7 @@ describe('CategoriesController', () => {
 
     expect(categoriesServiceMock.update).toHaveBeenCalledWith(
       categoryId,
-      companyId,
+      request.user,
       dto,
     );
   });
@@ -146,7 +149,7 @@ describe('CategoriesController', () => {
 
     expect(categoriesServiceMock.remove).toHaveBeenCalledWith(
       categoryId,
-      companyId,
+      request.user,
     );
   });
 

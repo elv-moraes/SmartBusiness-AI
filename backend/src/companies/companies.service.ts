@@ -3,6 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { ownerWrite, readAccess } from '../auth/permissions';
+import { withActor } from '../auth/with-actor';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 
@@ -10,17 +13,17 @@ import { UpdateCompanyDto } from './dto/update-company.dto';
 export class CompaniesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findOne(companyId: string) {
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+  findOne(actor: JwtPayload) {
+    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
       const company = await tx.company.findUnique({ where: { id: companyId } });
       if (!company) throw new NotFoundException('Empresa não encontrada.');
       return company;
     });
   }
 
-  async update(companyId: string, dto: UpdateCompanyDto) {
+  async update(actor: JwtPayload, dto: UpdateCompanyDto) {
     try {
-      return await this.prisma.withCompanyContext(companyId, (tx) =>
+      return await withActor(this.prisma, actor, ownerWrite, (tx, companyId) =>
         tx.company.update({
           where: { id: companyId },
           data: {

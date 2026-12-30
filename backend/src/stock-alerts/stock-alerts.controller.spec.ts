@@ -79,6 +79,9 @@ describe('Stock alerts authentication', () => {
   it('accepts a case-insensitive Bearer scheme with multiple spaces', async () => {
     const token = jwt.sign(claims, { expiresIn: '15m' });
     await get('bearer  ' + token).expect(200);
-    expect(findAll).toHaveBeenCalledWith(claims.companyId, expect.any(Object));
+    expect(findAll).toHaveBeenCalledWith(
+      expect.objectContaining(claims),
+      expect.any(Object),
+    );
   });
 });

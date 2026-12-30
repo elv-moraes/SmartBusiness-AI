@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createTestActor } from './support/test-actor';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import {
@@ -47,16 +48,8 @@ describe('Categories RLS (local PostgreSQL)', () => {
     fixtures = await createTenantFixtures();
     ({ a: companyA, b: companyB } = fixtures);
     const jwt = app.get(JwtService);
-    tokenA = jwt.sign({
-      sub: randomUUID(),
-      companyId: companyA,
-      role: 'OWNER',
-    });
-    tokenB = jwt.sign({
-      sub: randomUUID(),
-      companyId: companyB,
-      role: 'OWNER',
-    });
+    tokenA = jwt.sign(await createTestActor(prisma, companyA, 'OWNER'));
+    tokenB = jwt.sign(await createTestActor(prisma, companyB, 'OWNER'));
     await sql.query('BEGIN');
     try {
       for (const [company, category] of [
@@ -246,7 +239,7 @@ describe('Categories RLS (local PostgreSQL)', () => {
       .expect(400);
     const employee = app
       .get(JwtService)
-      .sign({ sub: randomUUID(), companyId: companyA, role: 'EMPLOYEE' });
+      .sign(await createTestActor(prisma, companyA, 'EMPLOYEE'));
     await request(server)
       .post('/categories')
       .auth(employee, { type: 'bearer' })

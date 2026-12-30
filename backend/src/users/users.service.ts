@@ -1,11 +1,16 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { ownerRead, ownerWrite } from '../auth/permissions';
+import { withActor } from '../auth/with-actor';
 import {
   PrismaService,
   type PrismaTransactionClient,
@@ -29,27 +34,32 @@ export class UsersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateUserDto & { companyId: string }) {
-    const { companyId, name, email, role, password } = dto;
+  async create(actor: JwtPayload, dto: CreateUserDto) {
+    const { name, email, role, password } = dto;
     try {
       // Keep password hashing outside the interactive transaction.
       const passwordHash = await argon2.hash(password, {
         type: argon2.argon2id,
       });
-      return await this.prisma.withCompanyContext(companyId, async (tx) => {
-        await this.ensureCompanyExists(tx, companyId);
-        return tx.user.create({
-          data: { companyId, name, email, role, passwordHash },
-          select: this.publicUserSelect,
-        });
-      });
+      return await withActor(
+        this.prisma,
+        actor,
+        ownerWrite,
+        async (tx, companyId) => {
+          await this.ensureCompanyExists(tx, companyId);
+          return tx.user.create({
+            data: { companyId, name, email, role, passwordHash },
+            select: this.publicUserSelect,
+          });
+        },
+      );
     } catch (error: unknown) {
       this.handleWriteError(error, true);
     }
   }
 
-  findAll(companyId: string) {
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+  findAll(actor: JwtPayload) {
+    return withActor(this.prisma, actor, ownerRead, async (tx, companyId) => {
       await this.ensureCompanyExists(tx, companyId);
       return tx.user.findMany({
         where: { companyId },
@@ -59,8 +69,8 @@ export class UsersService {
     });
   }
 
-  findOne(id: string, companyId: string) {
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+  findOne(id: string, actor: JwtPayload) {
+    return withActor(this.prisma, actor, ownerRead, async (tx, companyId) => {
       const user = await tx.user.findFirst({
         where: { id, companyId },
         select: this.publicUserSelect,
@@ -70,26 +80,30 @@ export class UsersService {
     });
   }
 
-  async update(id: string, companyId: string, dto: UpdateUserDto) {
+  async update(id: string, actor: JwtPayload, dto: UpdateUserDto) {
     const { name, email, role, isActive, password } = dto;
     try {
       const passwordHash = password
         ? await argon2.hash(password, { type: argon2.argon2id })
         : undefined;
-      return await this.prisma.withCompanyContext(companyId, (tx) =>
-        tx.user.update({
-          where: { id, companyId },
-          data: { name, email, role, isActive, passwordHash },
-          select: this.publicUserSelect,
-        }),
+      return await withActor(
+        this.prisma,
+        actor,
+        { ...ownerWrite, targetUserId: id },
+        (tx, companyId) =>
+          tx.user.update({
+            where: { id, companyId },
+            data: { name, email, role, isActive, passwordHash },
+            select: this.publicUserSelect,
+          }),
       );
     } catch (error: unknown) {
       this.handleWriteError(error, password !== undefined);
     }
   }
 
-  remove(id: string, companyId: string) {
-    return this.update(id, companyId, { isActive: false });
+  remove(id: string, actor: JwtPayload) {
+    return this.update(id, actor, { isActive: false });
   }
 
   private async ensureCompanyExists(
@@ -104,7 +118,12 @@ export class UsersService {
   }
 
   private handleWriteError(error: unknown, writesPassword: boolean): never {
-    if (error instanceof NotFoundException) throw error;
+    if (
+      error instanceof NotFoundException ||
+      error instanceof UnauthorizedException ||
+      error instanceof ForbiddenException
+    )
+      throw error;
     const code =
       typeof error === 'object' && error !== null && 'code' in error
         ? error.code

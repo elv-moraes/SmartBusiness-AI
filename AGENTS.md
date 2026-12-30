@@ -26,7 +26,7 @@
 - Nas rotas autenticadas, `companyId` deve ser derivado do JWT/request.user.
 - Os papéis atuais são `OWNER`, `MANAGER` e `EMPLOYEE`.
 - Proteger endpoints autenticados com autenticação e autorização.
-- Aplicar autorização de forma explícita e evitar escalada de privilégios.
+- Usar `withActor` nas operações autenticadas. Conferir o perfil do JWT e a conta ativa da mesma empresa no banco antes de acessar dados, inclusive em reenvios. Reutilizar o mesmo `tx` até o fim da operação.
 - Senhas devem permanecer protegidas com Argon2 e nunca ser retornadas pela API.
 - Aplicar rate limiting, especialmente em autenticação.
 - Configurar security headers e CORS explicitamente.

@@ -4,6 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { manageAccess, readAccess } from '../auth/permissions';
+import { withActor } from '../auth/with-actor';
 import {
   Prisma,
   StockMovement,
@@ -26,17 +29,18 @@ export class StockMovementsService {
   constructor(private readonly prisma: PrismaService) {}
 
   create(
-    companyId: string,
-    createdByUserId: string,
+    actor: JwtPayload,
     idempotencyKey: string,
     dto: CreateStockMovementDto,
   ) {
     if (!manualTypes.includes(dto.type)) {
       throw new BadRequestException('Tipo de movimentação manual inválido.');
     }
-    return this.prisma.withCompanyContext(
-      companyId,
-      async (tx) => {
+    return withActor(
+      this.prisma,
+      actor,
+      manageAccess,
+      async (tx, companyId) => {
         // Serialize only replays of this tenant/key. Transaction-scoped locks are
         // released on commit/rollback; hash collisions cause contention, not leaks.
         await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`${companyId.toLowerCase()}:${idempotencyKey}`}, 0))`;
@@ -69,11 +73,10 @@ export class StockMovementsService {
             newQuantity,
             note,
             idempotencyKey,
-            createdByUserId,
+            createdByUserId: actor.sub,
           },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
   }
 
@@ -149,7 +152,7 @@ export class StockMovementsService {
     return rows[0].newQuantity;
   }
 
-  findAll(companyId: string, query: ListStockMovementsDto) {
+  findAll(actor: JwtPayload, query: ListStockMovementsDto) {
     if (
       query.startDate &&
       query.endDate &&
@@ -159,7 +162,7 @@ export class StockMovementsService {
         'Data inicial deve ser anterior ou igual à data final.',
       );
     }
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
       const where: Prisma.StockMovementWhereInput = {
         companyId,
         productId: query.productId,
@@ -190,8 +193,8 @@ export class StockMovementsService {
     });
   }
 
-  findOne(id: string, companyId: string) {
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+  findOne(id: string, actor: JwtPayload) {
+    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
       const movement = await tx.stockMovement.findFirst({
         where: { id, companyId },
       });

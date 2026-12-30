@@ -26,6 +26,7 @@ describe('UsersService', () => {
   };
 
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'actor', role: 'OWNER' }]),
     company: {
       findUnique: jest.fn(),
     },
@@ -45,6 +46,7 @@ describe('UsersService', () => {
   };
 
   const companyId = '550e8400-e29b-41d4-a716-446655440000';
+  const actor = { companyId, sub: 'actor', role: 'OWNER' } as const;
   const userId = '123e4567-e89b-42d3-a456-426614174000';
 
   const publicUser = {
@@ -79,18 +81,23 @@ describe('UsersService', () => {
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      {
+        isolationLevel: expect.stringMatching(
+          /^(ReadCommitted|RepeatableRead)$/,
+        ) as unknown,
+      },
     );
   });
 
   it('cannot list users if the company is missing', async () => {
     tx.company.findUnique.mockResolvedValue(null);
-    await expect(service.findAll(companyId)).rejects.toThrow(NotFoundException);
+    await expect(service.findAll(actor)).rejects.toThrow(NotFoundException);
     expect(tx.user.findMany).not.toHaveBeenCalled();
   });
 
   it('should create a user with a password hash', async () => {
     const dto = {
-      companyId,
+      companyId: 'untrusted-company',
       name: 'Usuário Teste',
       email: 'usuario@empresa.com',
       password: 'SenhaTeste123!',
@@ -104,7 +111,7 @@ describe('UsersService', () => {
     argon2Mock.hash.mockResolvedValue('hashed-password');
     tx.user.create.mockResolvedValue(publicUser);
 
-    await expect(service.create(dto)).resolves.toEqual(publicUser);
+    await expect(service.create(actor, dto)).resolves.toEqual(publicUser);
 
     expect(argon2Mock.hash).toHaveBeenCalledWith(dto.password, {
       type: argon2Mock.argon2id,
@@ -135,8 +142,7 @@ describe('UsersService', () => {
     tx.company.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.create({
-        companyId,
+      service.create(actor, {
         name: 'Usuário Teste',
         email: 'usuario@empresa.com',
         password: 'SenhaTeste123!',
@@ -162,8 +168,7 @@ describe('UsersService', () => {
     });
 
     await expect(
-      service.create({
-        companyId,
+      service.create(actor, {
         name: 'Usuário Teste',
         email: 'usuario@empresa.com',
         password: 'SenhaTeste123!',
@@ -178,7 +183,7 @@ describe('UsersService', () => {
 
     tx.user.findMany.mockResolvedValue([publicUser]);
 
-    await expect(service.findAll(companyId)).resolves.toEqual([publicUser]);
+    await expect(service.findAll(actor)).resolves.toEqual([publicUser]);
 
     expect(tx.user.findMany).toHaveBeenCalledWith({
       where: {
@@ -203,7 +208,7 @@ describe('UsersService', () => {
   it('should throw NotFoundException when user does not exist', async () => {
     tx.user.findFirst.mockResolvedValue(null);
 
-    await expect(service.findOne(userId, companyId)).rejects.toThrow(
+    await expect(service.findOne(userId, actor)).rejects.toThrow(
       NotFoundException,
     );
 
@@ -236,7 +241,7 @@ describe('UsersService', () => {
     tx.user.update.mockResolvedValue(updatedUser);
 
     await expect(
-      service.update(userId, companyId, {
+      service.update(userId, actor, {
         name: 'Usuário Atualizado',
         password: 'NovaSenha123!',
       }),
@@ -273,9 +278,7 @@ describe('UsersService', () => {
 
     tx.user.update.mockResolvedValue(inactiveUser);
 
-    await expect(service.remove(userId, companyId)).resolves.toEqual(
-      inactiveUser,
-    );
+    await expect(service.remove(userId, actor)).resolves.toEqual(inactiveUser);
 
     expect(tx.user.findFirst).not.toHaveBeenCalled();
     expect(tx.user.update).toHaveBeenCalledWith({
@@ -305,8 +308,8 @@ describe('UsersService', () => {
       tx.user.update.mockRejectedValue({ code: 'P2025' });
       const result =
         method === 'update'
-          ? service.update(userId, companyId, { name: 'Update' })
-          : service.remove(userId, companyId);
+          ? service.update(userId, actor, { name: 'Update' })
+          : service.remove(userId, actor);
       await expect(result).rejects.toThrow(NotFoundException);
       expect(tx.user.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: userId, companyId } }),
@@ -317,7 +320,7 @@ describe('UsersService', () => {
   it('returns 409 for duplicate e-mails on update', async () => {
     tx.user.update.mockRejectedValue({ code: 'P2002' });
     await expect(
-      service.update(userId, companyId, { email: publicUser.email }),
+      service.update(userId, actor, { email: publicUser.email }),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -343,13 +346,12 @@ describe('UsersService', () => {
         }
         const result =
           method === 'create'
-            ? service.create({
-                companyId,
+            ? service.create(actor, {
                 name: 'Test',
                 email: publicUser.email,
                 password,
               })
-            : service.update(userId, companyId, { password });
+            : service.update(userId, actor, { password });
         const failure: unknown = await result.catch((cause: unknown) => cause);
         expect(failure).toBeInstanceOf(InternalServerErrorException);
         expect(log).toHaveBeenCalledTimes(1);
@@ -370,7 +372,7 @@ describe('UsersService', () => {
       passwordHash: 'ignored',
     };
     tx.user.update.mockResolvedValue(publicUser);
-    await service.update(userId, companyId, payload);
+    await service.update(userId, actor, payload);
     expect(tx.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: 'Test' } }),
     );

@@ -7,6 +7,7 @@ describe('CategoriesService', () => {
   let service: CategoriesService;
 
   const txMock = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'actor', role: 'OWNER' }]),
     category: {
       create: jest.fn(),
       findMany: jest.fn(),
@@ -28,6 +29,7 @@ describe('CategoriesService', () => {
   };
 
   const companyId = '550e8400-e29b-41d4-a716-446655440000';
+  const actor = { companyId, sub: 'actor', role: 'OWNER' } as const;
   const otherCompanyId = '550e8400-e29b-41d4-a716-446655440001';
   const categoryId = '123e4567-e89b-42d3-a456-426614174000';
 
@@ -72,11 +74,12 @@ describe('CategoriesService', () => {
 
     txMock.category.create.mockResolvedValue(category);
 
-    await expect(service.create(companyId, dto)).resolves.toEqual(category);
+    await expect(service.create(actor, dto)).resolves.toEqual(category);
 
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      { isolationLevel: 'ReadCommitted' },
     );
     expect(txMock.category.create).toHaveBeenCalledWith({
       data: {
@@ -93,7 +96,7 @@ describe('CategoriesService', () => {
     });
 
     await expect(
-      service.create(companyId, {
+      service.create(actor, {
         name: 'Bebidas',
       }),
     ).rejects.toThrow(ConflictException);
@@ -102,11 +105,12 @@ describe('CategoriesService', () => {
   it('should list only categories from the informed company ordered by name using tx', async () => {
     txMock.category.findMany.mockResolvedValue([category]);
 
-    await expect(service.findAll(companyId)).resolves.toEqual([category]);
+    await expect(service.findAll(actor)).resolves.toEqual([category]);
 
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      { isolationLevel: 'RepeatableRead' },
     );
     expect(txMock.category.findMany).toHaveBeenCalledWith({
       where: {
@@ -122,13 +126,12 @@ describe('CategoriesService', () => {
   it('should find one category by id and companyId using tx', async () => {
     txMock.category.findFirst.mockResolvedValue(category);
 
-    await expect(service.findOne(categoryId, companyId)).resolves.toEqual(
-      category,
-    );
+    await expect(service.findOne(categoryId, actor)).resolves.toEqual(category);
 
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      { isolationLevel: 'RepeatableRead' },
     );
     expect(txMock.category.findFirst).toHaveBeenCalledWith({
       where: {
@@ -142,7 +145,7 @@ describe('CategoriesService', () => {
   it('should throw NotFoundException when category does not exist', async () => {
     txMock.category.findFirst.mockResolvedValue(null);
 
-    await expect(service.findOne(categoryId, companyId)).rejects.toThrow(
+    await expect(service.findOne(categoryId, actor)).rejects.toThrow(
       NotFoundException,
     );
   });
@@ -150,9 +153,9 @@ describe('CategoriesService', () => {
   it('should not access a category from another company', async () => {
     txMock.category.findFirst.mockResolvedValue(null);
 
-    await expect(service.findOne(categoryId, otherCompanyId)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service.findOne(categoryId, { ...actor, companyId: otherCompanyId }),
+    ).rejects.toThrow(NotFoundException);
 
     expect(txMock.category.findFirst).toHaveBeenCalledWith({
       where: {
@@ -174,7 +177,7 @@ describe('CategoriesService', () => {
     txMock.category.findFirst.mockResolvedValue(updatedCategory);
 
     await expect(
-      service.update(categoryId, companyId, {
+      service.update(categoryId, actor, {
         name: 'Alimentos',
       }),
     ).resolves.toEqual(updatedCategory);
@@ -182,6 +185,7 @@ describe('CategoriesService', () => {
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      { isolationLevel: 'ReadCommitted' },
     );
     expect(txMock.category.updateMany).toHaveBeenCalledWith({
       where: {
@@ -208,9 +212,13 @@ describe('CategoriesService', () => {
     });
 
     await expect(
-      service.update(categoryId, otherCompanyId, {
-        name: 'Alimentos',
-      }),
+      service.update(
+        categoryId,
+        { ...actor, companyId: otherCompanyId },
+        {
+          name: 'Alimentos',
+        },
+      ),
     ).rejects.toThrow(NotFoundException);
 
     expect(txMock.category.updateMany).toHaveBeenCalledWith({
@@ -231,7 +239,7 @@ describe('CategoriesService', () => {
     });
 
     await expect(
-      service.update(categoryId, companyId, {
+      service.update(categoryId, actor, {
         name: 'Bebidas',
       }),
     ).rejects.toThrow(ConflictException);
@@ -242,13 +250,12 @@ describe('CategoriesService', () => {
       count: 1,
     });
 
-    await expect(
-      service.remove(categoryId, companyId),
-    ).resolves.toBeUndefined();
+    await expect(service.remove(categoryId, actor)).resolves.toBeUndefined();
 
     expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
       companyId,
       expect.any(Function),
+      { isolationLevel: 'ReadCommitted' },
     );
     expect(txMock.category.deleteMany).toHaveBeenCalledWith({
       where: {
@@ -264,9 +271,9 @@ describe('CategoriesService', () => {
       count: 0,
     });
 
-    await expect(service.remove(categoryId, otherCompanyId)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service.remove(categoryId, { ...actor, companyId: otherCompanyId }),
+    ).rejects.toThrow(NotFoundException);
 
     expect(txMock.category.deleteMany).toHaveBeenCalledWith({
       where: {
@@ -278,7 +285,7 @@ describe('CategoriesService', () => {
 
   it('should return conflict when products reference the category', async () => {
     txMock.category.deleteMany.mockRejectedValue({ code: 'P2003' });
-    await expect(service.remove(categoryId, companyId)).rejects.toThrow(
+    await expect(service.remove(categoryId, actor)).rejects.toThrow(
       ConflictException,
     );
   });

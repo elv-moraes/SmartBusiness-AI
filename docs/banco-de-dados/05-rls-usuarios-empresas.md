@@ -38,7 +38,8 @@ A busca de referências no código confirmou que somente `findOne` e `update` de
 
 - A aplicação é responsável por validar o JWT e definir o contexto correto. RLS reduz os efeitos de um filtro esquecido. Quem tiver acesso SQL arbitrário com a credencial de runtime pode definir o contexto e invocar a função de login por e-mail. Essa credencial e o retorno da função são sensíveis.
 - `smartbusiness_app` não é proprietário, superusuário ou membro do papel de migrations e não possui `BYPASSRLS`. `FORCE ROW LEVEL SECURITY` permanece desabilitado. Somente o fluxo de migração e o preparo ou a limpeza dos testes usam a conexão do proprietário.
-- A desativação bloqueia logins novos. O guard atual valida tokens já emitidos até o vencimento de 15 minutos. O [módulo de Vendas](06-rls-vendas.md) também verifica o estado e o perfil atuais da conta em cada operação. A revogação imediata de sessões em toda a API continua pendente.
+- A desativação bloqueia novos logins e o uso de tokens existentes nas operações autenticadas. A [revalidação](../03-decisoes-de-arquitetura.md#107-revalidação-de-permissões) verifica a conta e o perfil em cada transação.
+- O JWT expira em 15 minutos. Não há revogação permanente por sessão. Se a conta for reativada ou recuperar permissões antes do vencimento, um token anterior ainda válido poderá voltar a autorizar as ações permitidas por ambos os perfis.
 - O e-mail permanece único em todo o banco. O conflito no cadastro administrativo pode indicar que um endereço já está registrado, sem identificar sua empresa.
 - Cada nova tabela de negócio precisa de políticas, concessões e testes próprios.
 

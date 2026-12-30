@@ -10,6 +10,7 @@ import { ListSalesDto } from './dto/sale.dto';
 import { SalesService } from './sales.service';
 
 describe('Sales transactions', () => {
+  const actor = { companyId: 'tenant', sub: 'actor', role: 'OWNER' } as const;
   const tx = {
     $queryRaw: jest.fn(),
     sale: {
@@ -28,7 +29,7 @@ describe('Sales transactions', () => {
   );
   beforeEach(() => {
     jest.resetAllMocks();
-    tx.$queryRaw.mockResolvedValue([{ role: 'OWNER' }]);
+    tx.$queryRaw.mockResolvedValue([{ id: actor.sub, role: 'OWNER' }]);
     withCompanyContext.mockImplementation(
       (_company: string, callback: (t: typeof tx) => unknown) => callback(tx),
     );
@@ -37,16 +38,14 @@ describe('Sales transactions', () => {
     const error = new Error('ledger failed');
     const items = [{ productId: 'item', quantity: 1 }];
     tx.$queryRaw
-      .mockResolvedValueOnce([{ role: 'OWNER' }])
+      .mockResolvedValueOnce([{ id: actor.sub, role: 'OWNER' }])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { id: 'item', active: true, price: '1.23', name: 'Item' },
       ]);
     tx.sale.create.mockResolvedValue({ id: 'sale' });
     stock.recordSaleMovements.mockRejectedValue(error);
-    await expect(
-      service.create('tenant', 'actor', 'key', { items }),
-    ).rejects.toBe(error);
+    await expect(service.create(actor, 'key', { items })).rejects.toBe(error);
     expect(withCompanyContext).toHaveBeenCalledTimes(1);
     expect(withCompanyContext).toHaveBeenCalledWith(
       'tenant',
@@ -71,9 +70,9 @@ describe('Sales transactions', () => {
     );
   });
   it('checks current permissions before cancellation or replay', async () => {
-    tx.$queryRaw.mockResolvedValueOnce([{ role: 'EMPLOYEE' }]);
+    tx.$queryRaw.mockResolvedValueOnce([{ id: actor.sub, role: 'EMPLOYEE' }]);
     await expect(
-      service.cancel('tenant', 'actor', 'sale', 'key', {
+      service.cancel(actor, 'sale', 'key', {
         reason: 'Erro',
         returnedItems: [],
       }),
@@ -88,13 +87,13 @@ describe('Sales transactions', () => {
   });
   it('does not read data for a missing or inactive actor', async () => {
     tx.$queryRaw.mockResolvedValueOnce([]);
-    await expect(
-      service.findAll('tenant', 'actor', new ListSalesDto()),
-    ).rejects.toThrow(UnauthorizedException);
+    await expect(service.findAll(actor, new ListSalesDto())).rejects.toThrow(
+      UnauthorizedException,
+    );
     expect(tx.sale.findMany).not.toHaveBeenCalled();
   });
   it('scopes details by company', async () => {
-    await expect(service.findOne('tenant', 'actor', 'id')).rejects.toThrow(
+    await expect(service.findOne(actor, 'id')).rejects.toThrow(
       NotFoundException,
     );
     expect(tx.sale.findFirst).toHaveBeenCalledWith(
@@ -103,7 +102,7 @@ describe('Sales transactions', () => {
   });
   it('rejects an inverted interval before opening the transaction', () => {
     expect(() =>
-      service.findAll('tenant', 'actor', {
+      service.findAll(actor, {
         page: 1,
         limit: 20,
         startDate: '2026-01-02T00:00:00Z',
@@ -115,9 +114,7 @@ describe('Sales transactions', () => {
   it('uses one snapshot for results and count', async () => {
     tx.sale.findMany.mockResolvedValue([]);
     tx.sale.count.mockResolvedValue(0);
-    await expect(
-      service.findAll('tenant', 'actor', new ListSalesDto()),
-    ).resolves.toEqual({
+    await expect(service.findAll(actor, new ListSalesDto())).resolves.toEqual({
       data: [],
       meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
     });
