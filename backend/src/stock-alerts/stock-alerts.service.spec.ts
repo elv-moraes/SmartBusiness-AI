@@ -3,17 +3,21 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StockAlertsService } from './stock-alerts.service';
 
 describe('StockAlertsService', () => {
+  const actor = { companyId: 'company', sub: 'actor', role: 'OWNER' } as const;
   const minimum = Symbol('Product.minimumStock');
   const product = {
     fields: { minimumStock: minimum },
     findMany: jest.fn(),
     count: jest.fn(),
   };
+  const tx = {
+    product,
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValue([{ id: actor.sub, role: actor.role }]),
+  };
   const withCompanyContext = jest.fn(
-    (
-      _company: string,
-      run: (tx: { product: typeof product }) => Promise<unknown>,
-    ) => run({ product }),
+    (_company: string, run: (client: typeof tx) => Promise<unknown>) => run(tx),
   );
   let service: StockAlertsService;
 
@@ -37,7 +41,7 @@ describe('StockAlertsService', () => {
   ])(
     'uses the same tenant, filters and snapshot for page and count ($status)',
     async ({ status, quantity }) => {
-      await service.findAll('company', {
+      await service.findAll(actor, {
         page: 3,
         limit: 5,
         status,
@@ -77,7 +81,7 @@ describe('StockAlertsService', () => {
       { id: 'tea', stockQuantity: 4, minimumStock: 4 },
     ]);
     product.count.mockResolvedValue(3);
-    const result = await service.findAll('company', { page: 1, limit: 20 });
+    const result = await service.findAll(actor, { page: 1, limit: 20 });
     expect(result.data).toMatchObject([
       { productId: 'sold-out', shortfall: 7, status: 'OUT_OF_STOCK' },
       { productId: 'coffee', shortfall: 2, status: 'LOW_STOCK' },
@@ -88,7 +92,7 @@ describe('StockAlertsService', () => {
   it('keeps the filtered total for a page past the last result', async () => {
     product.count.mockResolvedValue(21);
     await expect(
-      service.findAll('company', { page: 3, limit: 20 }),
+      service.findAll(actor, { page: 3, limit: 20 }),
     ).resolves.toEqual({
       data: [],
       meta: { page: 3, limit: 20, total: 21, totalPages: 2 },

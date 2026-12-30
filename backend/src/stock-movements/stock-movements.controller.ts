@@ -12,30 +12,29 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import type { AuthenticatedRequest } from '../auth/authenticated-request.interface';
+import { manageAccess, readAccess } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { UserRole } from '../generated/prisma/enums';
 import { CreateStockMovementDto } from './dto/create-stock-movement.dto';
 import { ListStockMovementsDto } from './dto/list-stock-movements.dto';
 import { IdempotencyKeyPipe } from './idempotency-key.pipe';
 import { StockMovementsService } from './stock-movements.service';
 
 @UseGuards(AuthGuard, RolesGuard)
-@Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.EMPLOYEE)
+@Roles(...readAccess.roles)
 @Controller('stock-movements')
 export class StockMovementsController {
   constructor(private readonly service: StockMovementsService) {}
 
   @Post()
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @Roles(...manageAccess.roles)
   create(
     @Req() request: AuthenticatedRequest,
     @Headers('idempotency-key') key: string | undefined,
     @Body() dto: CreateStockMovementDto,
   ) {
     return this.service.create(
-      request.user.companyId,
-      request.user.sub,
+      request.user,
       new IdempotencyKeyPipe().transform(key),
       dto,
     );
@@ -46,7 +45,7 @@ export class StockMovementsController {
     @Req() request: AuthenticatedRequest,
     @Query() query: ListStockMovementsDto,
   ) {
-    return this.service.findAll(request.user.companyId, query);
+    return this.service.findAll(request.user, query);
   }
 
   @Get(':id')
@@ -54,6 +53,6 @@ export class StockMovementsController {
     @Req() request: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.service.findOne(id, request.user.companyId);
+    return this.service.findOne(id, request.user);
   }
 }

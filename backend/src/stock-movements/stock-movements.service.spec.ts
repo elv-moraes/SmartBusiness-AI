@@ -9,6 +9,7 @@ import { StockMovementsService } from './stock-movements.service';
 import { ListStockMovementsDto } from './dto/list-stock-movements.dto';
 
 describe('StockMovementsService', () => {
+  const actor = { companyId: 'company', sub: 'actor', role: 'OWNER' } as const;
   const tx = {
     $queryRaw: jest.fn(),
     stockMovement: {
@@ -47,6 +48,7 @@ describe('StockMovementsService', () => {
         callback(tx),
     );
     tx.$queryRaw
+      .mockResolvedValueOnce([{ id: actor.sub, role: actor.role }])
       .mockResolvedValueOnce([{ locked: 1 }])
       .mockResolvedValue([{ newQuantity: 5 }]);
     tx.stockMovement.findFirst.mockResolvedValue(null);
@@ -61,7 +63,7 @@ describe('StockMovementsService', () => {
   ])(
     '%s increments and records both balances in the same transaction',
     async (type) => {
-      await service.create('company', 'actor', 'key', { ...dto, type });
+      await service.create(actor, 'key', { ...dto, type });
       expect(prisma.withCompanyContext).toHaveBeenCalledWith(
         'company',
         expect.any(Function),
@@ -86,8 +88,8 @@ describe('StockMovementsService', () => {
   it.each([StockMovementType.ADJUSTMENT_OUT, StockMovementType.LOSS])(
     '%s decrements atomically without changing metadata version',
     async (type) => {
-      await service.create('company', 'actor', 'key', { ...dto, type });
-      const [strings, ...params] = tx.$queryRaw.mock.calls[1] as [
+      await service.create(actor, 'key', { ...dto, type });
+      const [strings, ...params] = tx.$queryRaw.mock.calls[2] as [
         TemplateStringsArray,
         ...unknown[],
       ];
@@ -103,8 +105,8 @@ describe('StockMovementsService', () => {
     },
   );
   it('locks the tenant/key before checking a replay', async () => {
-    await service.create('company', 'actor', 'key', dto);
-    const [strings, key] = tx.$queryRaw.mock.calls[0] as [
+    await service.create(actor, 'key', dto);
+    const [strings, key] = tx.$queryRaw.mock.calls[1] as [
       TemplateStringsArray,
       string,
     ];
@@ -113,16 +115,20 @@ describe('StockMovementsService', () => {
     expect(tx.stockMovement.findFirst).toHaveBeenCalledWith({
       where: { companyId: 'company', idempotencyKey: 'key' },
     });
-    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
       tx.stockMovement.findFirst.mock.invocationCallOrder[0],
     );
   });
   it('replays normalized commands without updating stock or author', async () => {
+    tx.$queryRaw
+      .mockReset()
+      .mockResolvedValueOnce([{ id: 'another-actor', role: actor.role }])
+      .mockResolvedValueOnce([{ locked: 1 }]);
     tx.stockMovement.findFirst.mockResolvedValue(movement);
     expect(
-      await service.create('company', 'another-actor', 'key', dto),
+      await service.create({ ...actor, sub: 'another-actor' }, 'key', dto),
     ).toEqual(movement);
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
   });
   it.each([
@@ -133,16 +139,16 @@ describe('StockMovementsService', () => {
   ])('rejects changed command %j', async (change) => {
     tx.stockMovement.findFirst.mockResolvedValue(movement);
     await expect(
-      service.create('company', 'actor', 'key', { ...dto, ...change }),
+      service.create(actor, 'key', { ...dto, ...change }),
     ).rejects.toThrow(ConflictException);
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
   });
   it('returns 404 for foreign/missing product', async () => {
-    tx.$queryRaw.mockReset().mockResolvedValueOnce([]).mockResolvedValue([]);
+    tx.$queryRaw.mockResolvedValue([]);
     tx.product.findFirst.mockResolvedValue(null);
-    await expect(
-      service.create('company', 'actor', 'key', dto),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.create(actor, 'key', dto)).rejects.toThrow(
+      NotFoundException,
+    );
     expect(tx.product.findFirst).toHaveBeenCalledWith({
       where: { id: 'product', companyId: 'company' },
       select: { id: true },
@@ -151,9 +157,9 @@ describe('StockMovementsService', () => {
   it.each([StockMovementType.ENTRY, StockMovementType.LOSS])(
     'returns domain conflict for unavailable balance/capacity on %s',
     async (type) => {
-      tx.$queryRaw.mockReset().mockResolvedValue([]);
+      tx.$queryRaw.mockResolvedValue([]);
       await expect(
-        service.create('company', 'actor', 'key', { ...dto, type }),
+        service.create(actor, 'key', { ...dto, type }),
       ).rejects.toThrow(ConflictException);
       expect(tx.stockMovement.create).not.toHaveBeenCalled();
     },
@@ -161,12 +167,10 @@ describe('StockMovementsService', () => {
   it('propagates ledger failure through transaction rather than swallowing it', async () => {
     const failure = new Error('insert failed');
     tx.stockMovement.create.mockRejectedValue(failure);
-    await expect(service.create('company', 'actor', 'key', dto)).rejects.toBe(
-      failure,
-    );
+    await expect(service.create(actor, 'key', dto)).rejects.toBe(failure);
   });
   it('scopes reads to company and handles missing movement', async () => {
-    await expect(service.findOne('id', 'company')).rejects.toThrow(
+    await expect(service.findOne('id', actor)).rejects.toThrow(
       NotFoundException,
     );
     expect(tx.stockMovement.findFirst).toHaveBeenCalledWith({
@@ -193,7 +197,7 @@ describe('StockMovementsService', () => {
         lte: new Date(query.endDate),
       },
     };
-    expect((await service.findAll('company', query)).meta).toEqual({
+    expect((await service.findAll(actor, query)).meta).toEqual({
       page: 2,
       limit: 2,
       total: 3,
@@ -210,7 +214,7 @@ describe('StockMovementsService', () => {
   it('rejects inverted date interval before querying', () => {
     expect(() =>
       service.findAll(
-        'company',
+        actor,
         Object.assign(new ListStockMovementsDto(), {
           startDate: '2026-02-01T00:00:00Z',
           endDate: '2026-01-01T00:00:00Z',

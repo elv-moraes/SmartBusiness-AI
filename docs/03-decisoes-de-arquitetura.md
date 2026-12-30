@@ -187,6 +187,24 @@ Antes de emitir o JWT, o backend ainda não conhece a empresa. `AuthService` con
 
 O acesso direto a `users.password_hash` por SELECT está revogado para a aplicação. O acesso via função continua sensível e restrito ao fluxo de autenticação. A [documentação de usuários e empresas](banco-de-dados/05-rls-usuarios-empresas.md) detalha permissões, instalação e limites.
 
+## 10.7. Revalidação de permissões
+
+Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque e Vendas usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
+
+O helper abre `withCompanyContext` e consulta a conta pelo identificador `sub` e pela empresa do JWT. O serviço só prossegue quando a conta está ativa e o perfil atual e o perfil assinado permitem a ação. Os filtros de empresa e as políticas de RLS continuam em vigor.
+
+- Se a consulta não encontrar uma conta ativa nessa empresa, o serviço responde com HTTP 401.
+- Quando o perfil assinado ou o atual não permite a ação, a API responde com HTTP 403. O guard pode recusar o perfil assinado antes de o serviço consultar o banco.
+- Após uma redução de permissões, o usuário conserva o acesso comum aos dois perfis. Para usar direitos novos de uma promoção, precisa fazer login novamente.
+
+Leituras usam `REPEATABLE READ` para que a verificação, a consulta e a contagem vejam o mesmo estado. Escritas usam `READ COMMITTED` e `FOR SHARE` na conta de quem faz a operação até o fim da transação. Assim, uma mudança de perfil já confirmada afeta a próxima operação. Uma mudança que disputar o mesmo bloqueio aguarda a escrita em andamento.
+
+Para editar ou desativar um usuário, o serviço primeiro confere a conta de quem fez o pedido sem bloquear linhas. Assim, um usuário que já perdeu o acesso recebe a recusa mesmo que outra operação esteja alterando a conta de destino. Na mesma transação, o serviço bloqueia as duas contas em ordem de UUID com `FOR UPDATE` e confere as permissões novamente. A ordem evita bloqueios circulares quando dois proprietários editam um ao outro. Uma conta inativa pode ser o destino de uma reativação. Somente uma conta ativa identificada pelo `sub` pode autorizar a operação.
+
+Quando o pedido inclui uma senha, uma consulta prévia de autorização evita calcular o hash para quem já perdeu o acesso. O Argon2 roda fora das transações. A escrita sempre confere as permissões novamente, pois o perfil pode mudar durante o cálculo.
+
+Os [testes de permissões](../backend/test/permissions.e2e-spec.ts) exercitam as rotas protegidas, o isolamento entre empresas e a concorrência. Os [limites da revalidação](banco-de-dados/05-rls-usuarios-empresas.md) também se aplicam a tokens ainda válidos.
+
 ---
 
 # 11. Concorrência e integridade

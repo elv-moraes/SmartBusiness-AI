@@ -3,6 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { manageAccess, readAccess } from '../auth/permissions';
+import { withActor } from '../auth/with-actor';
 import {
   PrismaService,
   PrismaTransactionClient,
@@ -14,23 +17,28 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(companyId: string, createCategoryDto: CreateCategoryDto) {
+  async create(actor: JwtPayload, createCategoryDto: CreateCategoryDto) {
     try {
-      return await this.prisma.withCompanyContext(companyId, (tx) => {
-        return tx.category.create({
-          data: {
-            companyId,
-            name: createCategoryDto.name,
-          },
-        });
-      });
+      return await withActor(
+        this.prisma,
+        actor,
+        manageAccess,
+        (tx, companyId) => {
+          return tx.category.create({
+            data: {
+              companyId,
+              name: createCategoryDto.name,
+            },
+          });
+        },
+      );
     } catch (error: unknown) {
       this.handlePrismaError(error);
     }
   }
 
-  findAll(companyId: string) {
-    return this.prisma.withCompanyContext(companyId, (tx) => {
+  findAll(actor: JwtPayload) {
+    return withActor(this.prisma, actor, readAccess, (tx, companyId) => {
       return tx.category.findMany({
         where: {
           companyId,
@@ -42,52 +50,62 @@ export class CategoriesService {
     });
   }
 
-  async findOne(id: string, companyId: string) {
-    return this.prisma.withCompanyContext(companyId, (tx) => {
+  async findOne(id: string, actor: JwtPayload) {
+    return withActor(this.prisma, actor, readAccess, (tx, companyId) => {
       return this.findOneInTransaction(tx, id, companyId);
     });
   }
 
   async update(
     id: string,
-    companyId: string,
+    actor: JwtPayload,
     updateCategoryDto: UpdateCategoryDto,
   ) {
     try {
-      return await this.prisma.withCompanyContext(companyId, async (tx) => {
-        const result = await tx.category.updateMany({
-          where: {
-            id,
-            companyId,
-          },
-          data: updateCategoryDto,
-        });
+      return await withActor(
+        this.prisma,
+        actor,
+        manageAccess,
+        async (tx, companyId) => {
+          const result = await tx.category.updateMany({
+            where: {
+              id,
+              companyId,
+            },
+            data: updateCategoryDto,
+          });
 
-        if (result.count === 0) {
-          throw new NotFoundException('Categoria não encontrada.');
-        }
+          if (result.count === 0) {
+            throw new NotFoundException('Categoria não encontrada.');
+          }
 
-        return this.findOneInTransaction(tx, id, companyId);
-      });
+          return this.findOneInTransaction(tx, id, companyId);
+        },
+      );
     } catch (error: unknown) {
       this.handlePrismaError(error);
     }
   }
 
-  async remove(id: string, companyId: string): Promise<void> {
+  async remove(id: string, actor: JwtPayload): Promise<void> {
     try {
-      await this.prisma.withCompanyContext(companyId, async (tx) => {
-        const result = await tx.category.deleteMany({
-          where: {
-            id,
-            companyId,
-          },
-        });
+      await withActor(
+        this.prisma,
+        actor,
+        manageAccess,
+        async (tx, companyId) => {
+          const result = await tx.category.deleteMany({
+            where: {
+              id,
+              companyId,
+            },
+          });
 
-        if (result.count === 0) {
-          throw new NotFoundException('Categoria não encontrada.');
-        }
-      });
+          if (result.count === 0) {
+            throw new NotFoundException('Categoria não encontrada.');
+          }
+        },
+      );
     } catch (error: unknown) {
       if (this.hasPrismaErrorCode(error, 'P2003')) {
         throw new ConflictException(

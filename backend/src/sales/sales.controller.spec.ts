@@ -13,7 +13,7 @@ describe('SalesController', () => {
   };
   const controller = new SalesController(service as unknown as SalesService);
   const req = {
-    user: { companyId: 'company', sub: 'actor' },
+    user: { companyId: 'company', sub: 'actor', role: 'OWNER' },
   } as AuthenticatedRequest;
   const create = { items: [{ productId: 'product', quantity: 2 }] };
   const cancel = { reason: 'Duplicidade', returnedItems: [] };
@@ -22,15 +22,9 @@ describe('SalesController', () => {
   it('passes the authenticated company and author on both commands', () => {
     void controller.create(req, 'order', create);
     void controller.cancel(req, 'sale', 'cancel', cancel);
-    expect(service.create).toHaveBeenCalledWith(
-      'company',
-      'actor',
-      'order',
-      create,
-    );
+    expect(service.create).toHaveBeenCalledWith(req.user, 'order', create);
     expect(service.cancel).toHaveBeenCalledWith(
-      'company',
-      'actor',
+      req.user,
       'sale',
       'cancel',
       cancel,
@@ -50,7 +44,7 @@ describe('SalesController', () => {
     const filters = new ListSalesDto();
     void controller.findAll(req, filters);
     void controller.findOne(req, 'sale');
-    expect(service.findAll).toHaveBeenCalledWith('company', 'actor', filters);
-    expect(service.findOne).toHaveBeenCalledWith('company', 'actor', 'sale');
+    expect(service.findAll).toHaveBeenCalledWith(req.user, filters);
+    expect(service.findOne).toHaveBeenCalledWith(req.user, 'sale');
   });
 });

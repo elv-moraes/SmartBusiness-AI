@@ -15,7 +15,7 @@ describe('StockMovementsController', () => {
     service as unknown as StockMovementsService,
   );
   const req = {
-    user: { companyId: 'tenant', sub: 'actor' },
+    user: { companyId: 'tenant', sub: 'actor', role: UserRole.OWNER },
   } as AuthenticatedRequest;
   beforeEach(() => jest.clearAllMocks());
   it('rejects missing idempotency header before invoking the service', () => {
@@ -35,16 +35,16 @@ describe('StockMovementsController', () => {
       quantity: 1,
     };
     await controller.create(req, 'key', dto);
-    expect(service.create).toHaveBeenCalledWith('tenant', 'actor', 'key', dto);
+    expect(service.create).toHaveBeenCalledWith(req.user, 'key', dto);
   });
   it('passes tenant and filters for list', async () => {
     const query = new ListStockMovementsDto();
     await controller.findAll(req, query);
-    expect(service.findAll).toHaveBeenCalledWith('tenant', query);
+    expect(service.findAll).toHaveBeenCalledWith(req.user, query);
   });
   it('passes tenant for read', async () => {
     await controller.findOne(req, 'id');
-    expect(service.findOne).toHaveBeenCalledWith('id', 'tenant');
+    expect(service.findOne).toHaveBeenCalledWith('id', req.user);
   });
   it('requires guards and limits writes to managers and owners', () => {
     expect(

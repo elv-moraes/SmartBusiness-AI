@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createTestActor } from './support/test-actor';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import {
@@ -15,6 +16,7 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockMovementsService } from '../src/stock-movements/stock-movements.service';
 import { StockMovementType } from '../src/generated/prisma/enums';
+import type { JwtPayload } from '../src/auth/jwt-payload.interface';
 import type { StockMovement } from '../src/generated/prisma/client';
 
 describe('Stock movements: PostgreSQL, API and concurrency', () => {
@@ -28,7 +30,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   let catB: string;
   let productA: string;
   let productB: string;
-  let actor: string;
+  let userA: JwtPayload, userB: JwtPayload;
   let owner: string;
   let other: string;
   let manager: string;
@@ -59,16 +61,16 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   beforeEach(async () => {
     fixtures = await createTenantFixtures();
     ({ a, b } = fixtures);
-    [catA, catB, productA, productB, actor] = Array.from({ length: 5 }, () =>
+    [catA, catB, productA, productB] = Array.from({ length: 4 }, () =>
       randomUUID(),
     );
     const jwt = app.get(JwtService);
-    const token = (companyId: string, role: string) =>
-      jwt.sign({ sub: actor, companyId, role });
-    owner = token(a, 'OWNER');
-    other = token(b, 'OWNER');
-    manager = token(a, 'MANAGER');
-    employee = token(a, 'EMPLOYEE');
+    userA = await createTestActor(prisma, a, 'OWNER');
+    userB = await createTestActor(prisma, b, 'OWNER');
+    owner = jwt.sign(userA);
+    other = jwt.sign(userB);
+    employee = jwt.sign(await createTestActor(prisma, a, 'EMPLOYEE'));
+    manager = jwt.sign(await createTestActor(prisma, a, 'MANAGER'));
     await sql.query('BEGIN');
     try {
       for (const [company, category, product] of [
@@ -92,12 +94,12 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
       await sql.query('ROLLBACK');
       throw error;
     }
-    baseline = await service.create(a, actor, 'baseline', {
+    baseline = await service.create(userA, 'baseline', {
       productId: productA,
       type: StockMovementType.ENTRY,
       quantity: 10,
     });
-    await service.create(b, actor, 'baseline', {
+    await service.create(userB, 'baseline', {
       productId: productB,
       type: StockMovementType.ENTRY,
       quantity: 10,
@@ -156,7 +158,16 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   ) {
     return sql.query(
       "INSERT INTO stock_movements (id,company_id,product_id,type,quantity,previous_quantity,new_quantity,idempotency_key,created_by_user_id) VALUES ($1,$2,$3,'ENTRY',$4,$5,$6,$7,$8)",
-      [randomUUID(), company, product, quantity, previous, next, key, actor],
+      [
+        randomUUID(),
+        company,
+        product,
+        quantity,
+        previous,
+        next,
+        key,
+        userA.sub,
+      ],
     );
   }
 
@@ -279,7 +290,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
         .expect((response) =>
           expect(response.body as unknown).toMatchObject({
             companyId: a,
-            createdByUserId: actor,
+            createdByUserId: userA.sub,
             quantity: 3,
             previousQuantity: 10,
             newQuantity: expected,
@@ -314,7 +325,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
     // Deliberately bypass DTO validation to trigger a real PostgreSQL varchar
     // failure AFTER the service has updated stock; no database/RLS mocks.
     await expect(
-      service.create(a, actor, 'failed-insert', {
+      service.create(userA, 'failed-insert', {
         productId: productA,
         type: StockMovementType.ENTRY,
         quantity: 3,
@@ -343,7 +354,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
             previousQuantity: 10,
             newQuantity: 12,
             idempotencyKey: 'rollback',
-            createdByUserId: actor,
+            createdByUserId: userA.sub,
           },
         });
         throw failure;
@@ -450,7 +461,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   });
   it('20: pagination, product/type/date filters and inclusive dates', async () => {
     for (let i = 0; i < 3; i++)
-      await service.create(a, actor, `filter-${i}`, {
+      await service.create(userA, `filter-${i}`, {
         productId: productA,
         type: StockMovementType.RETURN,
         quantity: 1,
@@ -504,7 +515,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   it('21: concurrent tenant contexts remain isolated; key namespace is per company', async () => {
     const results = await Promise.allSettled(
       Array.from({ length: 12 }, (_, i) =>
-        service.create(i % 2 ? a : b, actor, 'shared-key', {
+        service.create(i % 2 ? userA : userB, 'shared-key', {
           productId: i % 2 ? productA : productB,
           type: StockMovementType.ENTRY,
           quantity: 2,

@@ -97,7 +97,7 @@ O sistema reconhece três perfis de usuário.
 - Rotas protegidas
 - Identificação do usuário autenticado
 - Identificação da empresa do usuário
-- Controle inicial de permissões
+- [Revalidação de permissões](03-decisoes-de-arquitetura.md#107-revalidação-de-permissões) em cada operação autenticada
 - Impedir acesso aos dados de outra empresa
 
 ## 6.1. Primeiro acesso ⏳

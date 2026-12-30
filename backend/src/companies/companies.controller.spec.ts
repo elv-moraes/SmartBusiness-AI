@@ -67,7 +67,7 @@ describe('CompaniesController', () => {
 
     await expect(controller.findCurrent(request)).resolves.toEqual(result);
 
-    expect(companiesServiceMock.findOne).toHaveBeenCalledWith(companyId);
+    expect(companiesServiceMock.findOne).toHaveBeenCalledWith(request.user);
   });
 
   it('should update the authenticated user company using companyId from JWT', async () => {
@@ -86,6 +86,6 @@ describe('CompaniesController', () => {
       result,
     );
 
-    expect(companiesServiceMock.update).toHaveBeenCalledWith(companyId, dto);
+    expect(companiesServiceMock.update).toHaveBeenCalledWith(request.user, dto);
   });
 });

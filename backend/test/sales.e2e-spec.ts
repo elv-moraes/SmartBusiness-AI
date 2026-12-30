@@ -122,8 +122,7 @@ describe('Product sales with real inventory and RLS', () => {
       });
       for (const productId of ids)
         await stock.create(
-          companyId,
-          companyId === a ? actor : otherId,
+          { companyId, sub: companyId === a ? actor : otherId, role: 'OWNER' },
           randomUUID(),
           {
             type: 'ENTRY',
@@ -402,11 +401,15 @@ describe('Product sales with real inventory and RLS', () => {
     const before = await state();
     await post([line(p, 4), line(q, 11)], 'retry').expect(409);
     expect(await state()).toEqual(before);
-    await stock.create(a, actor, randomUUID(), {
-      type: 'ENTRY',
-      productId: q,
-      quantity: 1,
-    });
+    await stock.create(
+      { companyId: a, sub: actor, role: 'OWNER' },
+      randomUUID(),
+      {
+        type: 'ENTRY',
+        productId: q,
+        quantity: 1,
+      },
+    );
     await post([line(p, 4), line(q, 11)], 'retry').expect(201);
     expect((await state()).products.map((x) => x.stockQuantity)).toEqual([
       6, 0,
@@ -535,11 +538,15 @@ describe('Product sales with real inventory and RLS', () => {
   });
   it('rolls back a multi-product return if the last product would overflow', async () => {
     const { id } = (await post([line(p), line(q)]).expect(201)).body as Receipt;
-    await stock.create(a, actor, randomUUID(), {
-      productId: q,
-      quantity: 2147483647 - 9,
-      type: 'ENTRY',
-    });
+    await stock.create(
+      { companyId: a, sub: actor, role: 'OWNER' },
+      randomUUID(),
+      {
+        productId: q,
+        quantity: 2147483647 - 9,
+        type: 'ENTRY',
+      },
+    );
     const before = await state();
     await cancel(id, [line(p), line(q)], 'retry').expect(409);
     expect(await state()).toEqual(before);
@@ -567,11 +574,15 @@ describe('Product sales with real inventory and RLS', () => {
         data: { salePrice: '9999999999.99' },
       }),
     );
-    await stock.create(a, actor, randomUUID(), {
-      productId: p,
-      type: 'ENTRY',
-      quantity: max - 10,
-    });
+    await stock.create(
+      { companyId: a, sub: actor, role: 'OWNER' },
+      randomUUID(),
+      {
+        productId: p,
+        type: 'ENTRY',
+        quantity: max - 10,
+      },
+    );
     const first = await post([line(p, max)], 'maximum', owner, {
       discount: '0.01',
     }).expect(201);
@@ -651,9 +662,13 @@ describe('Product sales with real inventory and RLS', () => {
         .set('Idempotency-Key', randomUUID())
         .send(command)
         .expect(400);
-      expect(() => stock.create(a, actor, randomUUID(), command)).toThrow(
-        'manual inválido',
-      );
+      expect(() =>
+        stock.create(
+          { companyId: a, sub: actor, role: 'OWNER' },
+          randomUUID(),
+          command,
+        ),
+      ).toThrow('manual inválido');
     }
     expect((await state()).products[0].stockQuantity).toBe(10);
   });

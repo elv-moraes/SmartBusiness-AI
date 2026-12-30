@@ -12,29 +12,28 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import type { AuthenticatedRequest } from '../auth/authenticated-request.interface';
+import { manageAccess, readAccess } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { IdempotencyKeyPipe } from '../stock-movements/idempotency-key.pipe';
 import { CancelSaleDto, CreateSaleDto, ListSalesDto } from './dto/sale.dto';
-import { saleReaders, saleWriters } from './sales.permissions';
 import { SalesService } from './sales.service';
 
 @UseGuards(AuthGuard, RolesGuard)
-@Roles(...saleReaders)
+@Roles(...readAccess.roles)
 @Controller('sales')
 export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Post()
-  @Roles(...saleWriters)
+  @Roles(...manageAccess.roles)
   create(
     @Req() req: AuthenticatedRequest,
     @Headers('idempotency-key') key: string | undefined,
     @Body() dto: CreateSaleDto,
   ) {
     return this.sales.create(
-      req.user.companyId,
-      req.user.sub,
+      req.user,
       new IdempotencyKeyPipe().transform(key),
       dto,
     );
@@ -42,7 +41,7 @@ export class SalesController {
 
   @Get()
   findAll(@Req() req: AuthenticatedRequest, @Query() query: ListSalesDto) {
-    return this.sales.findAll(req.user.companyId, req.user.sub, query);
+    return this.sales.findAll(req.user, query);
   }
 
   @Get(':id')
@@ -50,11 +49,11 @@ export class SalesController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.sales.findOne(req.user.companyId, req.user.sub, id);
+    return this.sales.findOne(req.user, id);
   }
 
   @Post(':id/cancel')
-  @Roles(...saleWriters)
+  @Roles(...manageAccess.roles)
   cancel(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
@@ -62,8 +61,7 @@ export class SalesController {
     @Body() dto: CancelSaleDto,
   ) {
     return this.sales.cancel(
-      req.user.companyId,
-      req.user.sub,
+      req.user,
       id,
       new IdempotencyKeyPipe().transform(key),
       dto,

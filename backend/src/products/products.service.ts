@@ -3,6 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { manageAccess, readAccess } from '../auth/permissions';
+import { withActor } from '../auth/with-actor';
 import { Prisma, Product } from '../generated/prisma/client';
 import {
   PrismaService,
@@ -16,32 +19,37 @@ import { UpdateProductDto } from './dto/update-product.dto';
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(companyId: string, dto: CreateProductDto) {
+  async create(actor: JwtPayload, dto: CreateProductDto) {
     try {
-      return await this.prisma.withCompanyContext(companyId, async (tx) => {
-        await this.requireCategory(tx, companyId, dto.categoryId);
-        const product = await tx.product.create({
-          data: {
-            companyId,
-            categoryId: dto.categoryId,
-            name: dto.name,
-            internalCode: dto.internalCode,
-            purchasePrice: dto.purchasePrice,
-            salePrice: dto.salePrice,
-            minimumStock: dto.minimumStock,
-            isActive: dto.isActive,
-            stockQuantity: 0,
-          },
-        });
-        return this.serialize(product);
-      });
+      return await withActor(
+        this.prisma,
+        actor,
+        manageAccess,
+        async (tx, companyId) => {
+          await this.requireCategory(tx, companyId, dto.categoryId);
+          const product = await tx.product.create({
+            data: {
+              companyId,
+              categoryId: dto.categoryId,
+              name: dto.name,
+              internalCode: dto.internalCode,
+              purchasePrice: dto.purchasePrice,
+              salePrice: dto.salePrice,
+              minimumStock: dto.minimumStock,
+              isActive: dto.isActive,
+              stockQuantity: 0,
+            },
+          });
+          return this.serialize(product);
+        },
+      );
     } catch (error: unknown) {
       this.handleError(error);
     }
   }
 
-  findAll(companyId: string, query: ListProductsDto) {
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+  findAll(actor: JwtPayload, query: ListProductsDto) {
+    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
       const where: Prisma.ProductWhereInput = {
         companyId,
         categoryId: query.categoryId,
@@ -86,40 +94,45 @@ export class ProductsService {
     });
   }
 
-  findOne(id: string, companyId: string) {
-    return this.prisma.withCompanyContext(companyId, async (tx) =>
+  findOne(id: string, actor: JwtPayload) {
+    return withActor(this.prisma, actor, readAccess, async (tx, companyId) =>
       this.serialize(await this.requireProduct(tx, id, companyId)),
     );
   }
 
-  async update(id: string, companyId: string, dto: UpdateProductDto) {
+  async update(id: string, actor: JwtPayload, dto: UpdateProductDto) {
     try {
-      return await this.prisma.withCompanyContext(companyId, async (tx) => {
-        // Preserve 404 for foreign IDs even when another supplied field conflicts.
-        await this.requireProduct(tx, id, companyId);
-        if (dto.categoryId !== undefined)
-          await this.requireCategory(tx, companyId, dto.categoryId);
-        const result = await tx.product.updateMany({
-          where: { id, companyId, version: dto.version },
-          data: {
-            categoryId: dto.categoryId,
-            name: dto.name,
-            internalCode: dto.internalCode,
-            purchasePrice: dto.purchasePrice,
-            salePrice: dto.salePrice,
-            minimumStock: dto.minimumStock,
-            isActive: dto.isActive,
-            version: { increment: 1 },
-          },
-        });
-        if (result.count === 0) {
+      return await withActor(
+        this.prisma,
+        actor,
+        manageAccess,
+        async (tx, companyId) => {
+          // Preserve 404 for foreign IDs even when another supplied field conflicts.
           await this.requireProduct(tx, id, companyId);
-          throw new ConflictException(
-            'Versão desatualizada. Recarregue o produto.',
-          );
-        }
-        return this.serialize(await this.requireProduct(tx, id, companyId));
-      });
+          if (dto.categoryId !== undefined)
+            await this.requireCategory(tx, companyId, dto.categoryId);
+          const result = await tx.product.updateMany({
+            where: { id, companyId, version: dto.version },
+            data: {
+              categoryId: dto.categoryId,
+              name: dto.name,
+              internalCode: dto.internalCode,
+              purchasePrice: dto.purchasePrice,
+              salePrice: dto.salePrice,
+              minimumStock: dto.minimumStock,
+              isActive: dto.isActive,
+              version: { increment: 1 },
+            },
+          });
+          if (result.count === 0) {
+            await this.requireProduct(tx, id, companyId);
+            throw new ConflictException(
+              'Versão desatualizada. Recarregue o produto.',
+            );
+          }
+          return this.serialize(await this.requireProduct(tx, id, companyId));
+        },
+      );
     } catch (error: unknown) {
       this.handleError(error);
     }

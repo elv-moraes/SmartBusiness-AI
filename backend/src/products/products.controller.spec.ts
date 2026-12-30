@@ -19,28 +19,28 @@ describe('ProductsController', () => {
     service as unknown as ProductsService,
   );
   const request = {
-    user: { companyId: 'jwt-company' },
+    user: { companyId: 'jwt-company', sub: 'actor', role: UserRole.OWNER },
   } as AuthenticatedRequest;
   beforeEach(() => jest.clearAllMocks());
 
   it('delegates creation with tenant from JWT', async () => {
     const dto = { categoryId: 'cat', name: 'Produto', salePrice: '1.00' };
     await controller.create(request, dto);
-    expect(service.create).toHaveBeenCalledWith('jwt-company', dto);
+    expect(service.create).toHaveBeenCalledWith(request.user, dto);
   });
   it('delegates list filters with tenant from JWT', async () => {
     const query = new ListProductsDto();
     await controller.findAll(request, query);
-    expect(service.findAll).toHaveBeenCalledWith('jwt-company', query);
+    expect(service.findAll).toHaveBeenCalledWith(request.user, query);
   });
   it('delegates read with tenant from JWT', async () => {
     await controller.findOne(request, 'id');
-    expect(service.findOne).toHaveBeenCalledWith('id', 'jwt-company');
+    expect(service.findOne).toHaveBeenCalledWith('id', request.user);
   });
   it('delegates update and version with tenant from JWT', async () => {
     const dto = { version: 1, isActive: false };
     await controller.update(request, 'id', dto);
-    expect(service.update).toHaveBeenCalledWith('id', 'jwt-company', dto);
+    expect(service.update).toHaveBeenCalledWith('id', request.user, dto);
   });
   it.each(['create', 'update'] as const)(
     'limits %s to OWNER and MANAGER',

@@ -75,10 +75,7 @@ describe('UsersController', () => {
 
     await expect(controller.create(request, dto)).resolves.toEqual(result);
 
-    expect(usersServiceMock.create).toHaveBeenCalledWith({
-      ...dto,
-      companyId,
-    });
+    expect(usersServiceMock.create).toHaveBeenCalledWith(request.user, dto);
   });
 
   it('should delegate company user listing using companyId from JWT', async () => {
@@ -97,6 +94,6 @@ describe('UsersController', () => {
 
     await expect(controller.findAll(request)).resolves.toEqual(result);
 
-    expect(usersServiceMock.findAll).toHaveBeenCalledWith(companyId);
+    expect(usersServiceMock.findAll).toHaveBeenCalledWith(request.user);
   });
 });

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createTestActor } from './support/test-actor';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import {
@@ -69,12 +70,10 @@ describe('Products API and RLS (real local PostgreSQL)', () => {
     ({ a, b } = fixtures);
     [catA, catB, prodA, prodB] = Array.from({ length: 4 }, () => randomUUID());
     const jwt = app.get(JwtService);
-    const token = (companyId: string, role: string) =>
-      jwt.sign({ sub: randomUUID(), companyId, role });
-    ownerA = token(a, 'OWNER');
-    ownerB = token(b, 'OWNER');
-    employee = token(a, 'EMPLOYEE');
-    manager = token(a, 'MANAGER');
+    ownerA = jwt.sign(await createTestActor(prisma, a, 'OWNER'));
+    ownerB = jwt.sign(await createTestActor(prisma, b, 'OWNER'));
+    employee = jwt.sign(await createTestActor(prisma, a, 'EMPLOYEE'));
+    manager = jwt.sign(await createTestActor(prisma, a, 'MANAGER'));
     await sql.query('BEGIN');
     try {
       for (const [company, category, product] of [
