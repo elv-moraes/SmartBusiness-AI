@@ -37,10 +37,7 @@ export class UsersService {
   async create(actor: JwtPayload, dto: CreateUserDto) {
     const { name, email, role, password } = dto;
     try {
-      // Keep password hashing outside the interactive transaction.
-      const passwordHash = await argon2.hash(password, {
-        type: argon2.argon2id,
-      });
+      const passwordHash = await this.hashForWrite(actor, password);
       return await withActor(
         this.prisma,
         actor,
@@ -84,7 +81,7 @@ export class UsersService {
     const { name, email, role, isActive, password } = dto;
     try {
       const passwordHash = password
-        ? await argon2.hash(password, { type: argon2.argon2id })
+        ? await this.hashForWrite(actor, password)
         : undefined;
       return await withActor(
         this.prisma,
@@ -104,6 +101,13 @@ export class UsersService {
 
   remove(id: string, actor: JwtPayload) {
     return this.update(id, actor, { isActive: false });
+  }
+
+  private async hashForWrite(actor: JwtPayload, password: string) {
+    // Reject stale credentials before Argon2. Release the read transaction
+    // while hashing, then authorize the actual write again under lock.
+    await withActor(this.prisma, actor, ownerRead, () => Promise.resolve());
+    return argon2.hash(password, { type: argon2.argon2id });
   }
 
   private async ensureCompanyExists(

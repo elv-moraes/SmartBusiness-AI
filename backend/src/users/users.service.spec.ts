@@ -1,9 +1,11 @@
 import { inspect } from 'node:util';
 import {
   ConflictException,
+  ForbiddenException,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon2 from 'argon2';
@@ -77,17 +79,80 @@ describe('UsersService', () => {
   });
 
   afterEach(() => {
-    expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledTimes(1);
-    expect(prismaServiceMock.withCompanyContext).toHaveBeenCalledWith(
-      companyId,
-      expect.any(Function),
-      {
-        isolationLevel: expect.stringMatching(
-          /^(ReadCommitted|RepeatableRead)$/,
-        ) as unknown,
-      },
-    );
+    const context = prismaServiceMock.withCompanyContext;
+    if (argon2Mock.hash.mock.calls.length > 0) {
+      expect(context).toHaveBeenCalledTimes(2);
+      expect(context).toHaveBeenNthCalledWith(
+        1,
+        companyId,
+        expect.any(Function),
+        { isolationLevel: 'RepeatableRead' },
+      );
+      expect(context).toHaveBeenNthCalledWith(
+        2,
+        companyId,
+        expect.any(Function),
+        { isolationLevel: 'ReadCommitted' },
+      );
+    } else {
+      expect(context).toHaveBeenCalledTimes(1);
+      expect(context).toHaveBeenCalledWith(
+        companyId,
+        expect.any(Function),
+        expect.any(Object),
+      );
+    }
   });
+
+  it('rejects a deactivated owner before hashing a new user password', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      service.create(actor, {
+        name: 'Test',
+        email: publicUser.email,
+        password: 'test-only',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(argon2Mock.hash).not.toHaveBeenCalled();
+    expect(tx.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a demoted owner before hashing a password change', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([
+      { id: actor.sub, role: UserRole.MANAGER },
+    ]);
+    await expect(
+      service.update(userId, actor, { password: 'test-only' }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(argon2Mock.hash).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['create', 'update'])(
+    'rechecks privileges lost during hashing on %s',
+    async (method) => {
+      argon2Mock.hash.mockImplementationOnce(() => {
+        tx.$queryRaw.mockResolvedValueOnce([
+          { id: actor.sub, role: UserRole.EMPLOYEE },
+        ]);
+        return Promise.resolve('unused-hash');
+      });
+
+      const password = 'test-only';
+      const result =
+        method === 'create'
+          ? service.create(actor, {
+              name: 'Test',
+              email: publicUser.email,
+              password,
+            })
+          : service.update(userId, actor, { password });
+      await expect(result).rejects.toThrow(ForbiddenException);
+      expect(argon2Mock.hash).toHaveBeenCalledTimes(1);
+      expect(tx.user.create).not.toHaveBeenCalled();
+      expect(tx.user.update).not.toHaveBeenCalled();
+    },
+  );
 
   it('cannot list users if the company is missing', async () => {
     tx.company.findUnique.mockResolvedValue(null);

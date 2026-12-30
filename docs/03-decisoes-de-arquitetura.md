@@ -199,7 +199,9 @@ O helper abre `withCompanyContext` e consulta a conta pelo identificador `sub` e
 
 Leituras usam `REPEATABLE READ` para que a verificação, a consulta e a contagem vejam o mesmo estado. Escritas usam `READ COMMITTED` e `FOR SHARE` na conta de quem faz a operação até o fim da transação. Assim, uma mudança de perfil já confirmada afeta a próxima operação. Uma mudança que disputar o mesmo bloqueio aguarda a escrita em andamento.
 
-Ao editar ou desativar usuários, a consulta bloqueia as contas ativas envolvidas em ordem de UUID com `FOR UPDATE`. Isso evita bloqueios circulares quando dois proprietários editam um ao outro. O serviço identifica quem está operando por `sub`, independentemente da ordem das linhas. O cálculo Argon2 ocorre antes da transação de escrita.
+Para editar ou desativar um usuário, o serviço primeiro confere a conta de quem fez o pedido sem bloquear linhas. Assim, um usuário que já perdeu o acesso recebe a recusa mesmo que outra operação esteja alterando a conta de destino. Na mesma transação, o serviço bloqueia as duas contas em ordem de UUID com `FOR UPDATE` e confere as permissões novamente. A ordem evita bloqueios circulares quando dois proprietários editam um ao outro. Uma conta inativa pode ser o destino de uma reativação. Somente uma conta ativa identificada pelo `sub` pode autorizar a operação.
+
+Quando o pedido inclui uma senha, uma consulta prévia de autorização evita calcular o hash para quem já perdeu o acesso. O Argon2 roda fora das transações. A escrita sempre confere as permissões novamente, pois o perfil pode mudar durante o cálculo.
 
 Os [testes de permissões](../backend/test/permissions.e2e-spec.ts) exercitam as rotas protegidas, o isolamento entre empresas e a concorrência. Os [limites da revalidação](banco-de-dados/05-rls-usuarios-empresas.md) também se aplicam a tokens ainda válidos.
 

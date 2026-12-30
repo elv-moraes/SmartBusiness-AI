@@ -310,6 +310,52 @@ describe('Live permissions across modules', () => {
     },
   );
 
+  it.each([
+    ['deactivated', 401],
+    ['demoted', 403],
+  ] as const)(
+    'rejects a %s owner without waiting on the target user lock',
+    async (state, status) => {
+      const former = await member('OWNER');
+      if (state === 'demoted') {
+        await change(former.id, 'MANAGER').expect(200);
+      } else {
+        await api()
+          .delete('/users/' + former.id)
+          .auth(owner, bearer)
+          .expect(200);
+      }
+
+      await db.query('BEGIN');
+      const context = jest.spyOn(prisma, 'withCompanyContext');
+      try {
+        await db.query("SELECT set_config('app.company_id',$1,true)", [
+          companyId,
+        ]);
+        const locked = await db.query(
+          'SELECT id FROM public.users WHERE id=$1 FOR UPDATE',
+          [ownerId],
+        );
+        expect(locked.rowCount).toBe(1);
+        // Bound lock waits in the test transaction, without a wall-clock assertion.
+        context.mockImplementationOnce((company, run, options) =>
+          prisma.withCompanyContext(
+            company,
+            async (tx) => {
+              await tx.$executeRaw`SET LOCAL lock_timeout = '250ms'`;
+              return run(tx);
+            },
+            options,
+          ),
+        );
+        await change(ownerId, 'EMPLOYEE', former.token).expect(status);
+      } finally {
+        context.mockRestore();
+        await db.query('ROLLBACK');
+      }
+    },
+  );
+
   it('serializes simultaneous cross-demotions without deadlock or loss of both permissions', async () => {
     const other = await member('OWNER');
     const results = await Promise.all([

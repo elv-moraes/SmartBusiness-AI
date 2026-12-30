@@ -50,7 +50,9 @@ describe('withActor', () => {
 
   it('does not treat the target as the actor when the actor is missing', async () => {
     const { tx, prisma, run } = setup();
-    tx.$queryRaw.mockResolvedValue([target]);
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ id: actor.sub, role: actor.role }])
+      .mockResolvedValueOnce([target]);
     await expect(withActor(prisma, actor, edit, run)).rejects.toThrow(
       UnauthorizedException,
     );
@@ -59,10 +61,12 @@ describe('withActor', () => {
 
   it('rejects a demoted actor even when the first row is a privileged target', async () => {
     const { tx, prisma, run } = setup();
-    tx.$queryRaw.mockResolvedValue([
-      target,
-      { id: actor.sub, role: UserRole.MANAGER },
-    ]);
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ id: actor.sub, role: actor.role }])
+      .mockResolvedValueOnce([
+        target,
+        { id: actor.sub, role: UserRole.MANAGER },
+      ]);
     await expect(withActor(prisma, actor, edit, run)).rejects.toThrow(
       ForbiddenException,
     );
