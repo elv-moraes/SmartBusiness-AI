@@ -1,10 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type Sale } from '../generated/prisma/client';
+import { saleReaders, saleWriters } from './sales.permissions';
+import { Prisma, type Sale, type UserRole } from '../generated/prisma/client';
 import {
   PrismaService,
   type PrismaTransactionClient,
@@ -22,10 +25,6 @@ import {
   priceSale,
   sameLines,
 } from './sale-pricing';
-
-const snapshot = {
-  isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-};
 
 function details(companyId: string) {
   return {
@@ -94,7 +93,7 @@ export class SalesService {
   create(companyId: string, actor: string, key: string, dto: CreateSaleDto) {
     const lines = normalizedLines(dto.items);
     const discount = cents(dto.discount ?? '0');
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+    return this.withActor(companyId, actor, 'write', async (tx) => {
       await this.lock(tx, companyId, 'create', key);
       const existing = await tx.sale.findFirst({
         where: { companyId, idempotencyKey: key },
@@ -157,7 +156,7 @@ export class SalesService {
     dto: CancelSaleDto,
   ) {
     const lines = normalizedLines(dto.returnedItems);
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
+    return this.withActor(companyId, actor, 'write', async (tx) => {
       // Different keys for the same sale and the same key for different
       // sales must both serialize. Ledger tables need no UPDATE permission.
       await this.lock(tx, companyId, 'cancel', key);
@@ -199,6 +198,15 @@ export class SalesService {
           'Devolução incompatível com os itens vendidos.',
         );
       }
+      await this.stock.recordSaleMovements(
+        tx,
+        companyId,
+        actor,
+        saleId,
+        'SALE_RETURN',
+        lines,
+      );
+      // The cancellation seals the returns for this sale in the same transaction.
       await tx.saleCancellation.create({
         data: {
           companyId,
@@ -208,27 +216,17 @@ export class SalesService {
           reason: dto.reason,
         },
       });
-      await this.stock.recordSaleMovements(
-        tx,
-        companyId,
-        actor,
-        saleId,
-        'SALE_RETURN',
-        lines,
-      );
       return receipt(await this.requireSale(tx, companyId, saleId));
     });
   }
 
-  findOne(companyId: string, id: string) {
-    return this.prisma.withCompanyContext(
-      companyId,
-      async (tx) => receipt(await this.requireSale(tx, companyId, id)),
-      snapshot,
+  findOne(companyId: string, actor: string, id: string) {
+    return this.withActor(companyId, actor, 'read', async (tx) =>
+      receipt(await this.requireSale(tx, companyId, id)),
     );
   }
 
-  findAll(companyId: string, query: ListSalesDto) {
+  findAll(companyId: string, actor: string, query: ListSalesDto) {
     const { page, limit, status, productId } = query;
     const gte = query.startDate ? new Date(query.startDate) : undefined;
     const lte = query.endDate ? new Date(query.endDate) : undefined;
@@ -249,23 +247,52 @@ export class SalesService {
           : { is: null }
         : undefined,
     };
+    return this.withActor(companyId, actor, 'read', async (tx) => {
+      const rows = await tx.sale.findMany({
+        where,
+        include: { cancellation: { select: { saleId: true } } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+      const total = await tx.sale.count({ where });
+      return {
+        data: rows.map(summary),
+        meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      };
+    });
+  }
+
+  private withActor<T>(
+    companyId: string,
+    actor: string,
+    access: 'read' | 'write',
+    run: (tx: PrismaTransactionClient) => Promise<T>,
+  ) {
+    const writing = access === 'write';
     return this.prisma.withCompanyContext(
       companyId,
       async (tx) => {
-        const rows = await tx.sale.findMany({
-          where,
-          include: { cancellation: { select: { saleId: true } } },
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          skip: (page - 1) * limit,
-          take: limit,
-        });
-        const total = await tx.sale.count({ where });
-        return {
-          data: rows.map(summary),
-          meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
-        };
+        // A token can outlive a demotion or deactivation. On writes the
+        // shared row lock keeps that decision valid up to commit.
+        const [user] = await tx.$queryRaw<{ role: UserRole }[]>`
+          SELECT role::text AS role FROM public.users
+          WHERE id = ${actor}::uuid AND company_id = ${companyId}::uuid AND is_active
+          ${writing ? Prisma.sql`FOR SHARE` : Prisma.empty}
+        `;
+        if (!user) throw new UnauthorizedException('Sessão inválida.');
+        const roles = writing ? saleWriters : saleReaders;
+        if (!roles.includes(user.role))
+          throw new ForbiddenException('Operação não permitida.');
+        return run(tx);
       },
-      snapshot,
+      {
+        // After an advisory-lock wait, commands must see the previous commit.
+        // Read-only requests use one snapshot for all related rows.
+        isolationLevel: writing
+          ? Prisma.TransactionIsolationLevel.ReadCommitted
+          : Prisma.TransactionIsolationLevel.RepeatableRead,
+      },
     );
   }
 

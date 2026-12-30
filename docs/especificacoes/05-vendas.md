@@ -4,7 +4,7 @@ Uma loja registra a venda de produtos do próprio catálogo e consulta a operaç
 
 ## Acesso
 
-Todas as rotas exigem JWT. O servidor extrai a empresa e o autor da identidade autenticada.
+Todas as rotas exigem JWT. O servidor extrai a empresa e o autor da identidade autenticada. A cada operação, inclusive nos reenvios, o serviço confirma que a conta continua ativa na empresa. Tanto o perfil do token quanto o perfil atual precisam permitir a ação. Por exemplo, um gerente rebaixado a funcionário ainda pode consultar vendas, mas perde a permissão de registrar e cancelar. O acesso a novas permissões exige um token atualizado.
 
 | Método e rota | OWNER e MANAGER | EMPLOYEE |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ Cada produto pode aparecer uma vez e até a quantidade vendida. Uma lista vazia 
 | HTTP | Situação |
 | --- | --- |
 | 400 | Chave ausente ou inválida, dados inválidos, desconto excessivo ou devolução incompatível |
-| 401 | Autenticação ausente ou inválida |
-| 403 | Perfil sem permissão para registrar ou cancelar |
+| 401 | Autenticação ausente ou inválida, conta inativa ou sem vínculo com a empresa do token |
+| 403 | Perfil do token ou da conta sem permissão para a ação |
 | 404 | Produto ou venda inexistente ou de outra empresa |
 | 409 | Produto inativo, saldo insuficiente, limite de estoque excedido, chave conflitante ou novo cancelamento de venda cancelada |
 

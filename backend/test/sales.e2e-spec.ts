@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
+import * as argon2 from 'argon2';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -7,6 +8,7 @@ import type { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
+import type { UserRole } from '../src/generated/prisma/enums';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockMovementsService } from '../src/stock-movements/stock-movements.service';
 import {
@@ -29,6 +31,8 @@ type Receipt = {
 const line = (productId: string, quantity = 1) => ({ productId, quantity });
 
 describe('Product sales with real inventory and RLS', () => {
+  const password = randomUUID();
+  let hash: string;
   let sql: Client;
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -44,6 +48,7 @@ describe('Product sales with real inventory and RLS', () => {
 
   beforeAll(async () => {
     sql = await connectTestRuntime();
+    hash = await argon2.hash(password, { type: argon2.argon2id });
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -70,20 +75,37 @@ describe('Product sales with real inventory and RLS', () => {
     actor = randomUUID();
     managerId = randomUUID();
     const jwt = app.get(JwtService);
-    const token = (
-      companyId: string,
-      role: string,
-      sub: string = randomUUID(),
-    ) => jwt.sign({ companyId, role, sub });
+    const token = (companyId: string, role: UserRole, sub: string) =>
+      jwt.sign({ companyId, role, sub });
     owner = token(a, 'OWNER', actor);
     manager = token(a, 'MANAGER', managerId);
-    employee = token(a, 'EMPLOYEE');
-    other = token(b, 'OWNER');
+    const employeeId = randomUUID(),
+      otherId = randomUUID();
+    employee = token(a, 'EMPLOYEE', employeeId);
+    other = token(b, 'OWNER', otherId);
     for (const [companyId, ids] of [
       [a, [p, q]],
       [b, [foreign]],
     ] as const) {
       await prisma.withCompanyContext(companyId, async (tx) => {
+        const members: [string, UserRole][] =
+          companyId === a
+            ? [
+                [actor, 'OWNER'],
+                [managerId, 'MANAGER'],
+                [employeeId, 'EMPLOYEE'],
+              ]
+            : [[otherId, 'OWNER']];
+        await tx.user.createMany({
+          data: members.map(([id, role]) => ({
+            companyId,
+            id,
+            role,
+            name: 'Teste',
+            email: id + '@example.test',
+            passwordHash: hash,
+          })),
+        });
         const category = await tx.category.create({
           data: { companyId, name: 'Produtos' },
         });
@@ -99,11 +121,16 @@ describe('Product sales with real inventory and RLS', () => {
         });
       });
       for (const productId of ids)
-        await stock.create(companyId, actor, randomUUID(), {
-          type: 'ENTRY',
-          quantity: 10,
-          productId,
-        });
+        await stock.create(
+          companyId,
+          companyId === a ? actor : otherId,
+          randomUUID(),
+          {
+            type: 'ENTRY',
+            quantity: 10,
+            productId,
+          },
+        );
     }
   });
   afterEach(async () => {
@@ -162,7 +189,7 @@ describe('Product sales with real inventory and RLS', () => {
       }),
     }));
   async function inTenant(companyId: string, check: () => Promise<unknown>) {
-    await sql.query('BEGIN');
+    await sql.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     try {
       await sql.query("SELECT set_config('app.company_id',$1,true)", [
         companyId,
@@ -307,6 +334,56 @@ describe('Product sales with real inventory and RLS', () => {
       .auth(owner, { type: 'bearer' })
       .expect(404);
   });
+  async function loginManager() {
+    const login = await api()
+      .post('/auth/login')
+      .send({ email: managerId + '@example.test', password })
+      .expect(201);
+    return (login.body as { accessToken: string }).accessToken;
+  }
+
+  it('rechecks a demoted manager before sale, replay or cancellation', async () => {
+    const token = await loginManager();
+    const { id } = (await post(undefined, 'original', token).expect(201))
+      .body as Receipt;
+    const before = await state();
+    await api()
+      .patch('/users/' + managerId)
+      .auth(owner, { type: 'bearer' })
+      .send({ role: 'EMPLOYEE' })
+      .expect(200);
+    await get(id, token).expect(200);
+    await post(undefined, 'another', token).expect(403);
+    await post(undefined, 'original', token).expect(403);
+    await cancel(id, [], 'undo', token).expect(403);
+    expect(await state()).toEqual(before);
+  });
+
+  it('denies all sales routes to an inactive account with an unexpired token', async () => {
+    const token = await loginManager();
+    const { id } = (await post(undefined, 'original', token).expect(201))
+      .body as Receipt;
+    const before = await state();
+    await api()
+      .delete('/users/' + managerId)
+      .auth(owner, { type: 'bearer' })
+      .expect(200);
+    await list(token).expect(401);
+    await get(id, token).expect(401);
+    await post(undefined, 'new', token).expect(401);
+    await cancel(id, [], 'undo', token).expect(401);
+    expect(await state()).toEqual(before);
+  });
+
+  it('checks that the actor belongs to the company in the token', async () => {
+    const token = app
+      .get(JwtService)
+      .sign({ sub: actor, companyId: b, role: 'OWNER' });
+    await post([line(foreign)], 'example', token).expect(401);
+    await list(token).expect(401);
+    expect((await state(b)).sales).toBe(0);
+  });
+
   it('isolates detail, listing, cancel and command keys between companies', async () => {
     const { id } = (await post(undefined, 'same').expect(201)).body as Receipt;
     await get(id, other).expect(404);
@@ -606,6 +683,141 @@ describe('Product sales with real inventory and RLS', () => {
       ]);
     }
   });
+  it('rolls back the stock change when an internal return omits the cancellation', async () => {
+    const { id } = (await post().expect(201)).body as Receipt;
+    const before = await state();
+    let recorded = false;
+    await expect(
+      prisma.withCompanyContext(a, async (tx) => {
+        await stock.recordSaleMovements(tx, a, actor, id, 'SALE_RETURN', [
+          line(p),
+        ]);
+        recorded = true;
+      }),
+    ).rejects.toThrow();
+    // An otherwise valid return must fail at commit, not during its INSERT.
+    expect(recorded).toBe(true);
+    expect(await state()).toEqual(before);
+  });
+
+  function insertReturn(saleId: string, quantity: number) {
+    return sql.query(
+      `INSERT INTO public.stock_movements
+        (id, company_id, product_id, sale_id, type, quantity, previous_quantity,
+         new_quantity, idempotency_key, created_by_user_id)
+       VALUES ($1, $2, $3, $4, 'SALE_RETURN', $5, 8, 8 + $5::int, $6, $7)`,
+      [randomUUID(), a, p, saleId, quantity, randomUUID(), actor],
+    );
+  }
+
+  it('limits each return to the quantity debited by the sale', async () => {
+    const { id } = (await post().expect(201)).body as Receipt;
+    await expect(inTenant(a, () => insertReturn(id, 3))).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'sale_return_within_debit',
+    });
+  });
+
+  it('keeps an empty cancellation closed to subsequent returns', async () => {
+    const { id } = (await post().expect(201)).body as Receipt;
+    await cancel(id, []).expect(201);
+    await expect(inTenant(a, () => insertReturn(id, 1))).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'sale_movements_closed',
+    });
+  });
+
+  it('cannot attach a return to a concurrent empty cancellation by the same actor', async () => {
+    const { id } = (await post().expect(201)).body as Receipt;
+    await expect(
+      inTenant(a, async () => {
+        await insertReturn(id, 1);
+        // A separate connection commits the real cancellation in between.
+        await cancel(id, []).expect(201);
+        await sql.query(
+          'SET CONSTRAINTS sale_return_requires_cancellation IMMEDIATE',
+        );
+      }),
+    ).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'sale_return_requires_cancellation',
+    });
+    const after = await state();
+    expect(after.products[0].stockQuantity).toBe(8);
+    expect(after.movements).toHaveLength(1);
+    expect(after.cancellations).toBe(1);
+  });
+
+  it('requires the return and cancellation to share the same author', async () => {
+    const { id } = (await post().expect(201)).body as Receipt;
+    await expect(
+      inTenant(a, async () => {
+        await insertReturn(id, 1);
+        await sql.query(
+          `INSERT INTO public.sale_cancellations
+            (company_id, sale_id, created_by_user_id, idempotency_key, reason)
+           VALUES ($1, $2, $3, $4, 'Teste')`,
+          [a, id, managerId, randomUUID()],
+        );
+        await sql.query(
+          'SET CONSTRAINTS sale_return_requires_cancellation IMMEDIATE',
+        );
+      }),
+    ).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'sale_return_requires_cancellation',
+    });
+  });
+
+  it.each(['quantity', 'author'])(
+    'rejects a sale debit with the wrong %s',
+    async (field) => {
+      const id = randomUUID();
+      const quantity = field === 'quantity' ? 1 : 2;
+      const author = field === 'author' ? managerId : actor;
+      await expect(
+        inTenant(a, async () => {
+          await sql.query(
+            `INSERT INTO public.sales
+              (id, company_id, created_by_user_id, idempotency_key, subtotal, discount, total)
+             VALUES ($1, $2, $3, $4, 2, 0, 2)`,
+            [id, a, actor, randomUUID()],
+          );
+          await sql.query(
+            `INSERT INTO public.sale_items
+              (company_id, sale_id, product_id, product_name, quantity, unit_price, line_total)
+             VALUES ($1, $2, $3, 'Teste', 2, 1, 2)`,
+            [a, id, p],
+          );
+          await sql.query(
+            `INSERT INTO public.stock_movements
+              (id, company_id, product_id, sale_id, type, quantity, previous_quantity,
+               new_quantity, idempotency_key, created_by_user_id)
+             VALUES ($1, $2, $3, $4, 'SALE', $5, 10, 10 - $5::int, $6, $7)`,
+            [randomUUID(), a, p, id, quantity, randomUUID(), author],
+          );
+        }),
+      ).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'sale_debit_matches_item',
+      });
+    },
+  );
+
+  it('keeps both sale triggers under runtime RLS without granting direct execution', async () => {
+    const functions = await sql.query(
+      `SELECT p.prosecdef AS privileged,
+              has_function_privilege(current_user, p.oid, 'EXECUTE') AS executable
+       FROM pg_proc p
+       WHERE p.pronamespace = 'public'::regnamespace
+         AND p.proname IN ('check_sale_movement', 'check_sale_return_cancellation')`,
+    );
+    expect(functions.rows).toEqual([
+      { privileged: false, executable: false },
+      { privileged: false, executable: false },
+    ]);
+  });
+
   it('rejects cross-company inserts through RLS, mismatched links through composite FKs and invalid amounts through CHECKs', async () => {
     const { id } = (await post().expect(201)).body as Receipt;
     const sale = (total: string) =>

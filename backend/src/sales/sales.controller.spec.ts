@@ -50,7 +50,7 @@ describe('SalesController', () => {
     const filters = new ListSalesDto();
     void controller.findAll(req, filters);
     void controller.findOne(req, 'sale');
-    expect(service.findAll).toHaveBeenCalledWith('company', filters);
-    expect(service.findOne).toHaveBeenCalledWith('company', 'sale');
+    expect(service.findAll).toHaveBeenCalledWith('company', 'actor', filters);
+    expect(service.findOne).toHaveBeenCalledWith('company', 'actor', 'sale');
   });
 });

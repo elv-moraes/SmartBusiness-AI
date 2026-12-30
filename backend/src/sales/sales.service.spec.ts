@@ -1,4 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  UnauthorizedException,
+  ForbiddenException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { StockMovementsService } from '../stock-movements/stock-movements.service';
 import { ListSalesDto } from './dto/sale.dto';
@@ -23,6 +28,7 @@ describe('Sales transactions', () => {
   );
   beforeEach(() => {
     jest.resetAllMocks();
+    tx.$queryRaw.mockResolvedValue([{ role: 'OWNER' }]);
     withCompanyContext.mockImplementation(
       (_company: string, callback: (t: typeof tx) => unknown) => callback(tx),
     );
@@ -31,6 +37,7 @@ describe('Sales transactions', () => {
     const error = new Error('ledger failed');
     const items = [{ productId: 'item', quantity: 1 }];
     tx.$queryRaw
+      .mockResolvedValueOnce([{ role: 'OWNER' }])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { id: 'item', active: true, price: '1.23', name: 'Item' },
@@ -41,7 +48,12 @@ describe('Sales transactions', () => {
       service.create('tenant', 'actor', 'key', { items }),
     ).rejects.toBe(error);
     expect(withCompanyContext).toHaveBeenCalledTimes(1);
-    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(withCompanyContext).toHaveBeenCalledWith(
+      'tenant',
+      expect.any(Function),
+      { isolationLevel: 'ReadCommitted' },
+    );
+    expect(tx.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
       tx.sale.findFirst.mock.invocationCallOrder[0],
     );
     expect(tx.sale.findFirst).toHaveBeenCalledWith(
@@ -58,8 +70,31 @@ describe('Sales transactions', () => {
       items,
     );
   });
+  it('checks current permissions before cancellation or replay', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([{ role: 'EMPLOYEE' }]);
+    await expect(
+      service.cancel('tenant', 'actor', 'sale', 'key', {
+        reason: 'Erro',
+        returnedItems: [],
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(withCompanyContext).toHaveBeenCalledWith(
+      'tenant',
+      expect.any(Function),
+      { isolationLevel: 'ReadCommitted' },
+    );
+    expect(tx.sale.findFirst).not.toHaveBeenCalled();
+    expect(stock.recordSaleMovements).not.toHaveBeenCalled();
+  });
+  it('does not read data for a missing or inactive actor', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      service.findAll('tenant', 'actor', new ListSalesDto()),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(tx.sale.findMany).not.toHaveBeenCalled();
+  });
   it('scopes details by company', async () => {
-    await expect(service.findOne('tenant', 'id')).rejects.toThrow(
+    await expect(service.findOne('tenant', 'actor', 'id')).rejects.toThrow(
       NotFoundException,
     );
     expect(tx.sale.findFirst).toHaveBeenCalledWith(
@@ -68,7 +103,7 @@ describe('Sales transactions', () => {
   });
   it('rejects an inverted interval before opening the transaction', () => {
     expect(() =>
-      service.findAll('tenant', {
+      service.findAll('tenant', 'actor', {
         page: 1,
         limit: 20,
         startDate: '2026-01-02T00:00:00Z',
@@ -81,7 +116,7 @@ describe('Sales transactions', () => {
     tx.sale.findMany.mockResolvedValue([]);
     tx.sale.count.mockResolvedValue(0);
     await expect(
-      service.findAll('tenant', new ListSalesDto()),
+      service.findAll('tenant', 'actor', new ListSalesDto()),
     ).resolves.toEqual({
       data: [],
       meta: { total: 0, page: 1, limit: 20, totalPages: 0 },

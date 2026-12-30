@@ -14,19 +14,19 @@ import { AuthGuard } from '../auth/auth.guard';
 import type { AuthenticatedRequest } from '../auth/authenticated-request.interface';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { UserRole } from '../generated/prisma/enums';
 import { IdempotencyKeyPipe } from '../stock-movements/idempotency-key.pipe';
 import { CancelSaleDto, CreateSaleDto, ListSalesDto } from './dto/sale.dto';
+import { saleReaders, saleWriters } from './sales.permissions';
 import { SalesService } from './sales.service';
 
 @UseGuards(AuthGuard, RolesGuard)
-@Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.EMPLOYEE)
+@Roles(...saleReaders)
 @Controller('sales')
 export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Post()
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @Roles(...saleWriters)
   create(
     @Req() req: AuthenticatedRequest,
     @Headers('idempotency-key') key: string | undefined,
@@ -42,7 +42,7 @@ export class SalesController {
 
   @Get()
   findAll(@Req() req: AuthenticatedRequest, @Query() query: ListSalesDto) {
-    return this.sales.findAll(req.user.companyId, query);
+    return this.sales.findAll(req.user.companyId, req.user.sub, query);
   }
 
   @Get(':id')
@@ -50,11 +50,11 @@ export class SalesController {
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
   ) {
-    return this.sales.findOne(req.user.companyId, id);
+    return this.sales.findOne(req.user.companyId, req.user.sub, id);
   }
 
   @Post(':id/cancel')
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @Roles(...saleWriters)
   cancel(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,

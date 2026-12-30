@@ -34,43 +34,47 @@ export class StockMovementsService {
     if (!manualTypes.includes(dto.type)) {
       throw new BadRequestException('Tipo de movimentação manual inválido.');
     }
-    return this.prisma.withCompanyContext(companyId, async (tx) => {
-      // Serialize only replays of this tenant/key. Transaction-scoped locks are
-      // released on commit/rollback; hash collisions cause contention, not leaks.
-      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`${companyId.toLowerCase()}:${idempotencyKey}`}, 0))`;
-      const previous = await tx.stockMovement.findFirst({
-        where: { companyId, idempotencyKey },
-      });
-      const note = normalizeNote(dto.note);
-      if (previous) {
-        this.requireSameCommand(previous, dto, note);
-        return previous;
-      }
+    return this.prisma.withCompanyContext(
+      companyId,
+      async (tx) => {
+        // Serialize only replays of this tenant/key. Transaction-scoped locks are
+        // released on commit/rollback; hash collisions cause contention, not leaks.
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`${companyId.toLowerCase()}:${idempotencyKey}`}, 0))`;
+        const previous = await tx.stockMovement.findFirst({
+          where: { companyId, idempotencyKey },
+        });
+        const note = normalizeNote(dto.note);
+        if (previous) {
+          this.requireSameCommand(previous, dto, note);
+          return previous;
+        }
 
-      const outgoing =
-        dto.type === StockMovementType.ADJUSTMENT_OUT ||
-        dto.type === StockMovementType.LOSS;
-      const delta = outgoing ? -dto.quantity : dto.quantity;
-      const newQuantity = await this.changeBalance(
-        tx,
-        companyId,
-        dto.productId,
-        delta,
-      );
-      return tx.stockMovement.create({
-        data: {
+        const outgoing =
+          dto.type === StockMovementType.ADJUSTMENT_OUT ||
+          dto.type === StockMovementType.LOSS;
+        const delta = outgoing ? -dto.quantity : dto.quantity;
+        const newQuantity = await this.changeBalance(
+          tx,
           companyId,
-          productId: dto.productId,
-          type: dto.type,
-          quantity: dto.quantity,
-          previousQuantity: newQuantity - delta,
-          newQuantity,
-          note,
-          idempotencyKey,
-          createdByUserId,
-        },
-      });
-    });
+          dto.productId,
+          delta,
+        );
+        return tx.stockMovement.create({
+          data: {
+            companyId,
+            productId: dto.productId,
+            type: dto.type,
+            quantity: dto.quantity,
+            previousQuantity: newQuantity - delta,
+            newQuantity,
+            note,
+            idempotencyKey,
+            createdByUserId,
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
 
   // Caller owns the sale transaction. Always acquire product locks in the
