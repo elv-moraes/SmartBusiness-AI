@@ -65,6 +65,7 @@ describe('StockMovementsService', () => {
       expect(prisma.withCompanyContext).toHaveBeenCalledWith(
         'company',
         expect.any(Function),
+        { isolationLevel: 'ReadCommitted' },
       );
       expect(tx.stockMovement.create).toHaveBeenCalledWith({
         data: {

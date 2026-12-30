@@ -55,4 +55,4 @@ npm.cmd run build
 
 Resultados: 180 unitários + 64 E2E/integração = 244 aprovados; lint sem erros/avisos; build aprovado. Apenas aviso experimental de VM Modules já existente.
 
-A etapa de [RLS de usuários e empresas](05-rls-usuarios-empresas.md) cobriu o login. Vendas e idempotência/concorrência globais permanecem pendentes.
+A etapa de [RLS de usuários e empresas](05-rls-usuarios-empresas.md) cobriu o login. As movimentações vinculadas a [Vendas](06-rls-vendas.md) mantêm as mesmas políticas e permissões.

@@ -102,6 +102,18 @@ export async function createTenantFixtures() {
           ids,
         );
         await db.query(
+          'DELETE FROM public.sale_cancellations WHERE company_id IN ($1,$2)',
+          ids,
+        );
+        await db.query(
+          'DELETE FROM public.sale_items WHERE company_id IN ($1,$2)',
+          ids,
+        );
+        await db.query(
+          'DELETE FROM public.sales WHERE company_id IN ($1,$2)',
+          ids,
+        );
+        await db.query(
           'DELETE FROM public.products WHERE company_id IN ($1,$2)',
           ids,
         );

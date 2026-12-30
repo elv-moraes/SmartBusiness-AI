@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { StockMovementsModule } from './stock-movements/stock-movements.module';
+import { SalesModule } from './sales/sales.module';
 import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
     ProductsModule,
     StockMovementsModule,
     StockAlertsModule,
+    SalesModule,
   ],
   controllers: [AppController],
   providers: [

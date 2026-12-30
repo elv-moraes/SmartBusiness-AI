@@ -80,4 +80,8 @@ As mensagens de domínio não expõem SQL/Prisma. Paginação por offset não co
 
 Também há testes de constraints, limite INTEGER, header ausente, campos forjados e limpeza. [Migrations, RLS e reprodução](../banco-de-dados/04-rls-stock-movements.md).
 
-Continuam pendentes Vendas/SALE, alertas e idempotência/concorrência globais. O serviço de estoque está exportado pelo módulo para futura integração autorizada; nenhum fluxo de Vendas foi implementado.
+## Integração com Vendas
+
+O histórico também inclui `SALE` e `SALE_RETURN`, com `saleId` vinculado ao item vendido. É possível consultar esses tipos com o filtro `type`. O POST manual continua aceitando apenas os cinco tipos da tabela e rejeita `saleId`. As [vendas de produtos](05-vendas.md) usam a mesma atualização condicional de saldo dentro da própria transação de venda.
+
+Uma devolução já registrada no cancelamento não deve ser lançada novamente como `RETURN`. Uma movimentação manual independente não identifica a venda de origem.

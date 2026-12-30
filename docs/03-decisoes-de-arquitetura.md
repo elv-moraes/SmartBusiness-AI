@@ -105,14 +105,14 @@ Decisões:
 
 - `companyId` continua vindo do usuário autenticado.
 - Services continuam filtrando dados por `companyId`.
-- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products` e `stock_movements`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
+- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `sales`, `sale_items` e `sale_cancellations`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
 - O runtime não é proprietário das tabelas, não é superusuário e não tem `BYPASSRLS`. O proprietário continua privilegiado porque `FORCE ROW LEVEL SECURITY` fica desabilitado.
 - Em `companies`, compara-se `id` ao contexto da transação. Nas demais tabelas, compara-se `company_id`. A expressão `NULLIF(current_setting('app.company_id', true), '')::uuid` nega acesso quando o contexto falta ou está vazio.
-- A cobertura inclui as cinco tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
+- A cobertura inclui as oito tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
 
 ## 10.1. Contexto transacional multiempresa
 
-O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas cinco tabelas.
+O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas oito tabelas.
 
 Decisões:
 
@@ -201,7 +201,7 @@ Decisões:
 - Usar bloqueio pessimista somente quando necessário.
 - Conflitos detectados devem resultar em resposta apropriada, como 409 quando aplicável.
 
-Implementado em Products: PATCH exige `version`; UPDATE condiciona atomicamente `id`, `companyId` e `version`, incrementando a versão em um. Retorna 409 se a versão ficou desatualizada e 404 se o produto não pertence ao tenant ou não existe. Não há locking pessimista explícito no CRUD. Categoria é validada no mesmo TransactionClient. Essa implementação não conclui concorrência de estoque/vendas.
+Implementado em Products: PATCH exige `version`; UPDATE condiciona atomicamente `id`, `companyId` e `version`, incrementando a versão em um. Retorna 409 se a versão ficou desatualizada e 404 se o produto não pertence ao tenant ou não existe. Não há locking pessimista explícito no CRUD. Categoria é validada no mesmo TransactionClient. A baixa por venda preserva essa versão e usa o controle de saldo descrito na seção 13.2.
 
 ---
 
@@ -241,9 +241,15 @@ Comando comparado: productId (UUID normalizado), type, quantity e note com trim/
 
 Ledger possui apenas SELECT/INSERT para runtime e duas policies correspondentes, sem FORCE/PUBLIC/bypass. FK composta garante o tenant de Product. A conexão do proprietário fica restrita a migrations e à preparação e limpeza de dados temporários de testes. `createdByUserId` registra JWT/sub, sem FK para users para preservar a autoria histórica e não alterar o fluxo de usuários/login. A imutabilidade declarada é para runtime; o owner permanece privilegiado.
 
-Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. SALE não existe neste enum nem na API. Produto inativo continua passível de correção de estoque: isActive não é usado como regra adicional de bloqueio neste escopo. Isso não habilita venda de produto inativo.
+Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. A criação manual rejeita `SALE` e `SALE_RETURN`. Produto inativo continua passível de correção de estoque: isActive não é usado como regra adicional de bloqueio neste escopo. Isso não habilita venda de produto inativo.
 
-[Contrato e testes](especificacoes/03-movimentacoes-de-estoque.md). Vendas e idempotência/concorrência globais continuam pendentes.
+[Contrato e testes de movimentações manuais](especificacoes/03-movimentacoes-de-estoque.md).
+
+## 13.2. Venda direta de produtos
+
+O serviço de Vendas bloqueia os produtos em ordem de UUID ao ler seus preços. A operação usa um único `TransactionClient` para persistir o comprovante interno, os itens, a baixa condicional e as movimentações. Falhas revertem toda a operação. Os cálculos usam centavos inteiros com `bigint` e os valores da API usam texto decimal.
+
+Cada empresa possui um espaço de chaves para vendas e outro para cancelamentos. A repetição do mesmo comando devolve a situação atual da venda. O cancelamento mantém o registro original e repõe somente as quantidades explicitamente devolvidas. O [contrato de Vendas](especificacoes/05-vendas.md) e as [regras do banco](banco-de-dados/06-rls-vendas.md) descrevem os limites desta etapa.
 
 ---
 

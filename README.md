@@ -8,12 +8,14 @@ A gestão e as análises devem funcionar sem uma API de IA generativa. O própri
 
 ## O que já funciona
 
-O backend em NestJS, TypeScript, Prisma e PostgreSQL oferece autenticação, permissões por perfil, gestão de usuários, consulta e edição da própria empresa, categorias, produtos e movimentações manuais de estoque. Os módulos de catálogo e estoque têm testes de isolamento entre empresas e de concorrência.
+O backend em NestJS, TypeScript, Prisma e PostgreSQL oferece autenticação, permissões por perfil, gestão de usuários, consulta e edição da própria empresa, categorias, produtos, movimentações manuais e alertas de estoque.
+
+A [venda de produtos](docs/especificacoes/05-vendas.md) guarda os preços da operação, calcula o desconto e atualiza o estoque. O cancelamento preserva o histórico e registra quais itens voltaram. Há testes de isolamento entre empresas e de vendas simultâneas.
 
 ## O que está planejado
 
 - Clientes, fornecedores, serviços e agenda.
-- Vendas, pagamentos, despesas e contas a receber.
+- Vendas de serviços, pagamentos, despesas e contas a receber.
 - Painel de indicadores, relatórios, previsões e recomendações explicáveis.
 - Interface web em React, TypeScript, Vite e Tailwind CSS.
 
