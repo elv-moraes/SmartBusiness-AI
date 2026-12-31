@@ -60,6 +60,15 @@
 - Antes de editar, verificar o estado atual do Git quando a tarefa envolver mudanças em arquivos.
 - Preservar alterações existentes que não foram feitas pelo Codex.
 
+## Checkpoints e Continuidade (obrigatório)
+
+- Antes de iniciar ou retomar qualquer tarefa, consultar `DEVELOPMENT_STATUS.md`, verificar o estado do Git, a branch, o HEAD e o remoto, e preservar alterações existentes.
+- Dividir o desenvolvimento em etapas pequenas e verificáveis. Criar checkpoints preventivos após cada etapa consistente, sem esperar a conclusão do módulo ou um aviso de limite de uso.
+- Atualizar `DEVELOPMENT_STATUS.md` em cada checkpoint com data, branch, último commit de código, arquivos alterados, funcionalidades concluídas, pendências, comandos e resultados reais dos testes, riscos e próxima ação exata.
+- Salvar os checkpoints com commit e push na branch autorizada, respeitando a exigência de autorização explícita para operações Git. Se não houver autorização, solicitá-la e informar que o progresso ainda não está protegido no remoto.
+- Ao retomar após interrupção, conferir o último checkpoint remoto e recuperar alterações locais disponíveis sem sobrescrevê-las. Não presumir que trabalho não enviado foi preservado.
+- Não declarar testes aprovados sem evidência. Não incluir segredos, fazer merge, deploy ou operações destrutivas sem autorização explícita.
+
 ## Qualidade
 
 - Preferir mudanças pequenas, verificáveis e compatíveis com a arquitetura existente.
