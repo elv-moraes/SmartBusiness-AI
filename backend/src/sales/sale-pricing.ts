@@ -3,34 +3,13 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import type { SaleLineDto } from './dto/sale.dto';
+import type { ProductLineDto } from '../common/dto/product-line.dto';
 
 export interface LockedProduct {
   id: string;
   name: string;
   price: string;
   active: boolean;
-}
-
-export function normalizedLines(items: SaleLineDto[]) {
-  const lines = items.map(({ productId, quantity }) => ({
-    productId: productId.toLowerCase(),
-    quantity,
-  }));
-  if (new Set(lines.map((line) => line.productId)).size !== lines.length) {
-    throw new BadRequestException('Informe cada produto uma única vez.');
-  }
-  return lines.sort((a, b) => a.productId.localeCompare(b.productId));
-}
-
-export function sameLines(a: SaleLineDto[], b: SaleLineDto[]) {
-  return (
-    a.length === b.length &&
-    a.every(
-      ({ productId, quantity }, i) =>
-        productId === b[i].productId && quantity === b[i].quantity,
-    )
-  );
 }
 
 // Inputs are validated decimal strings. A 100-item sale can exceed both
@@ -47,7 +26,7 @@ export function money(value: bigint) {
 }
 
 export function priceSale(
-  lines: SaleLineDto[],
+  lines: ProductLineDto[],
   products: LockedProduct[],
   discount: bigint,
 ) {

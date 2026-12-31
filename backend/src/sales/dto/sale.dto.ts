@@ -4,34 +4,19 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
-  IsInt,
   IsISO8601,
   IsObject,
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import {
-  MAX_QUANTITY,
-  trimString,
-} from '../../products/dto/product-validation';
-
-export class SaleLineDto {
-  @IsUUID('4')
-  productId: string;
-
-  @IsInt()
-  @Min(1)
-  @Max(MAX_QUANTITY)
-  quantity: number;
-}
+import { ProductLineDto } from '../../common/dto/product-line.dto';
+import { trimString } from '../../products/dto/product-validation';
 
 export class CreateSaleDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
@@ -43,8 +28,8 @@ export class CreateSaleDto {
   @ArrayMaxSize(100)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
-  @Type(() => SaleLineDto)
-  items: SaleLineDto[];
+  @Type(() => ProductLineDto)
+  items: ProductLineDto[];
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
@@ -65,8 +50,8 @@ export class CancelSaleDto {
   @ArrayMaxSize(100)
   @IsObject({ each: true })
   @ValidateNested({ each: true })
-  @Type(() => SaleLineDto)
-  returnedItems: SaleLineDto[];
+  @Type(() => ProductLineDto)
+  returnedItems: ProductLineDto[];
 }
 
 export class ListSalesDto extends PaginationDto {

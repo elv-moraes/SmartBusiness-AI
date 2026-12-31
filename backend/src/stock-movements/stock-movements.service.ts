@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { JwtPayload } from '../auth/jwt-payload.interface';
-import { manageAccess, readAccess } from '../auth/permissions';
+import { manageAccess, managementRead, readAccess } from '../auth/permissions';
 import { withActor } from '../auth/with-actor';
 import {
   Prisma,
@@ -23,6 +23,11 @@ import {
   normalizeNote,
 } from './dto/create-stock-movement.dto';
 import { ListStockMovementsDto } from './dto/list-stock-movements.dto';
+
+function visibleMovement(row: StockMovement, link: boolean) {
+  const { appointmentId, ...visible } = row;
+  return link && appointmentId ? row : visible;
+}
 
 @Injectable()
 export class StockMovementsService {
@@ -50,7 +55,7 @@ export class StockMovementsService {
         const note = normalizeNote(dto.note);
         if (previous) {
           this.requireSameCommand(previous, dto, note);
-          return previous;
+          return visibleMovement(previous, true);
         }
 
         const outgoing =
@@ -63,7 +68,7 @@ export class StockMovementsService {
           dto.productId,
           delta,
         );
-        return tx.stockMovement.create({
+        const movement = await tx.stockMovement.create({
           data: {
             companyId,
             productId: dto.productId,
@@ -76,13 +81,12 @@ export class StockMovementsService {
             createdByUserId: actor.sub,
           },
         });
+        return visibleMovement(movement, true);
       },
     );
   }
 
-  // Caller owns the sale transaction. Always acquire product locks in the
-  // same order for sales and cancellations, including partial returns.
-  async recordSaleMovements(
+  recordSaleMovements(
     tx: PrismaTransactionClient,
     companyId: string,
     createdByUserId: string,
@@ -90,23 +94,59 @@ export class StockMovementsService {
     type: 'SALE' | 'SALE_RETURN',
     items: readonly { productId: string; quantity: number }[],
   ) {
+    return this.recordLinked(
+      tx,
+      companyId,
+      createdByUserId,
+      { saleId, type },
+      items,
+    );
+  }
+
+  recordServiceUsage(
+    tx: PrismaTransactionClient,
+    companyId: string,
+    createdByUserId: string,
+    appointmentId: string,
+    items: readonly { productId: string; quantity: number }[],
+  ) {
+    return this.recordLinked(
+      tx,
+      companyId,
+      createdByUserId,
+      { appointmentId, type: 'SERVICE_USAGE' },
+      items,
+    );
+  }
+
+  // The caller owns the transaction. Sales, returns and services acquire
+  // product locks in UUID order, even when the input order differs.
+  private async recordLinked(
+    tx: PrismaTransactionClient,
+    companyId: string,
+    createdByUserId: string,
+    source:
+      | { saleId: string; type: 'SALE' | 'SALE_RETURN' }
+      | { appointmentId: string; type: 'SERVICE_USAGE' },
+    items: readonly { productId: string; quantity: number }[],
+  ) {
     if (!items.length) return;
     const data: Prisma.StockMovementCreateManyInput[] = [];
     for (const { productId, quantity } of items.toSorted((a, b) =>
       a.productId.localeCompare(b.productId),
     )) {
-      const delta = type === 'SALE' ? -quantity : quantity;
+      const delta = source.type === 'SALE_RETURN' ? quantity : -quantity;
       const newQuantity = await this.changeBalance(
         tx,
         companyId,
         productId,
         delta,
+        source.type === 'SERVICE_USAGE',
       );
       data.push({
         companyId,
         productId,
-        saleId,
-        type,
+        ...source,
         quantity,
         createdByUserId,
         previousQuantity: newQuantity - delta,
@@ -123,6 +163,7 @@ export class StockMovementsService {
     companyId: string,
     productId: string,
     delta: number,
+    requireActive = false,
   ) {
     const outgoing = delta < 0;
     const quantity = Math.abs(delta);
@@ -133,6 +174,7 @@ export class StockMovementsService {
         SET stock_quantity = stock_quantity + ${delta}::integer,
             updated_at = clock_timestamp()
         WHERE id = ${productId}::uuid AND company_id = ${companyId}::uuid
+          AND (NOT ${requireActive}::boolean OR is_active)
           AND stock_quantity >= ${outgoing ? quantity : 0}::integer
           AND stock_quantity <= ${outgoing ? 2147483647 : 2147483647 - quantity}::integer
         RETURNING stock_quantity AS "newQuantity"
@@ -140,9 +182,11 @@ export class StockMovementsService {
     if (rows.length === 0) {
       const product = await tx.product.findFirst({
         where: { id: productId, companyId },
-        select: { id: true },
+        select: { id: true, isActive: requireActive || undefined },
       });
       if (!product) throw new NotFoundException('Produto não encontrado.');
+      if (requireActive && !product.isActive)
+        throw new ConflictException('Produto inativo.');
       throw new ConflictException(
         outgoing
           ? 'Saldo de estoque insuficiente.'
@@ -162,46 +206,56 @@ export class StockMovementsService {
         'Data inicial deve ser anterior ou igual à data final.',
       );
     }
-    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
-      const where: Prisma.StockMovementWhereInput = {
-        companyId,
-        productId: query.productId,
-        type: query.type,
-        createdAt: {
-          gte: query.startDate ? new Date(query.startDate) : undefined,
-          lte: query.endDate ? new Date(query.endDate) : undefined,
-        },
-      };
-      const [data, total] = await Promise.all([
-        tx.stockMovement.findMany({
-          where,
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          skip: (query.page - 1) * query.limit,
-          take: query.limit,
-        }),
-        tx.stockMovement.count({ where }),
-      ]);
-      return {
-        data,
-        meta: {
-          page: query.page,
-          limit: query.limit,
-          total,
-          totalPages: Math.ceil(total / query.limit),
-        },
-      };
-    });
+    return withActor(
+      this.prisma,
+      actor,
+      readAccess,
+      async (tx, companyId, can) => {
+        const where: Prisma.StockMovementWhereInput = {
+          companyId,
+          productId: query.productId,
+          type: query.type,
+          createdAt: {
+            gte: query.startDate ? new Date(query.startDate) : undefined,
+            lte: query.endDate ? new Date(query.endDate) : undefined,
+          },
+        };
+        const [data, total] = await Promise.all([
+          tx.stockMovement.findMany({
+            where,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: (query.page - 1) * query.limit,
+            take: query.limit,
+          }),
+          tx.stockMovement.count({ where }),
+        ]);
+        return {
+          data: data.map((row) => visibleMovement(row, can(managementRead))),
+          meta: {
+            page: query.page,
+            limit: query.limit,
+            total,
+            totalPages: Math.ceil(total / query.limit),
+          },
+        };
+      },
+    );
   }
 
   findOne(id: string, actor: JwtPayload) {
-    return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
-      const movement = await tx.stockMovement.findFirst({
-        where: { id, companyId },
-      });
-      if (!movement)
-        throw new NotFoundException('Movimentação não encontrada.');
-      return movement;
-    });
+    return withActor(
+      this.prisma,
+      actor,
+      readAccess,
+      async (tx, companyId, can) => {
+        const movement = await tx.stockMovement.findFirst({
+          where: { id, companyId },
+        });
+        if (!movement)
+          throw new NotFoundException('Movimentação não encontrada.');
+        return visibleMovement(movement, can(managementRead));
+      },
+    );
   }
 
   private requireSameCommand(
