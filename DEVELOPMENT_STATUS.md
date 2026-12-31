@@ -1,6 +1,6 @@
 # Business AI — Estado do desenvolvimento
 
-Atualizado em 31/12/2026. Este arquivo é um checkpoint operacional, não uma certificação de segurança.
+Atualizado em 31/12/2026. O protocolo de checkpoints agora é obrigatório também em AGENTS.md (commit a6a8d6ff). Este arquivo é um checkpoint operacional, não uma certificação de segurança.
 
 ## Estado atual
 - Repositório: elv-moraes/SmartBusiness-AI.
@@ -32,7 +32,7 @@ Nesta atualização foi consultado o GitHub e a documentação; nenhum teste loc
 4. Executar validações aplicáveis: Prisma format/validate/generate, status e diff de migrations em banco local isolado, dependências, formatação, lint, TypeScript, build, testes unitários e e2e, RLS e concorrência. Registrar comandos, resultados e falhas reais.
 5. Corrigir falhas, repetir validações, salvar checkpoint e abrir Draft PR conforme autorização anterior, se ainda não existir. Não fazer merge nem deploy.
 
-## Protocolo permanente proposto
+## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
 - Atualizar este arquivo a cada checkpoint com data, branch, último commit de código, arquivos alterados, concluídos, pendências, comandos, resultados, riscos e próxima ação.
 - Fazer commit e push frequentes na branch autorizada, respeitando AGENTS.md e a autorização explícita para operações Git; nunca incluir segredos.
