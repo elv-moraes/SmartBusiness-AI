@@ -712,4 +712,189 @@ describe('Services and scheduling on PostgreSQL', () => {
       ).rejects.toMatchObject({ code: '42501' }),
     );
   });
+
+  it('rejects an overlap in PostgreSQL, including a direct edit outside the availability check', async () => {
+    const original = await reserve(),
+      second = await reserve({ startsAt: adjacent });
+    await inContext(a, () =>
+      expect(
+        db.query(
+          "UPDATE public.appointments SET starts_at=starts_at-interval '1 millisecond',ends_at=ends_at-interval '1 millisecond',version=version+1 WHERE id=$1",
+          [second.id],
+        ),
+      ).rejects.toMatchObject({ code: '23P01' }),
+    );
+    const foreign = await createTestActor(prisma, b, 'EMPLOYEE');
+    const insert = (
+      company: string,
+      customer: string,
+      professional: string,
+      service: string,
+    ) =>
+      db.query(
+        `INSERT INTO public.appointments(id,company_id,customer_id,professional_id,service_id,service_name,price,duration_minutes,original_starts_at,starts_at,ends_at,idempotency_key,created_by_user_id,updated_by_user_id,updated_at)
+    VALUES($1,$2,$3,$4,$5,'Teste',1.00,60,$6,$6,$6::timestamptz+interval '1 hour',$7,$8,$8,now())`,
+        [
+          id(),
+          company,
+          customer,
+          professional,
+          service,
+          '2025-10-15T10:00Z',
+          id(),
+          actor.sub,
+        ],
+      );
+    await inContext(b, () =>
+      expect(
+        insert(a, customerId, professionalId, serviceId),
+      ).rejects.toMatchObject({ code: '42501' }),
+    );
+    const foreignCustomer = await client(b),
+      foreignService = await service(b);
+    for (const [c, p, s] of [
+      [customerId, foreign.sub, serviceId],
+      [foreignCustomer, professionalId, serviceId],
+      [customerId, professionalId, foreignService],
+    ]) {
+      await inContext(a, () =>
+        expect(insert(a, c, p, s)).rejects.toMatchObject({ code: '23503' }),
+      );
+    }
+    await cancel(original.id).expect(201);
+    await inContext(a, () =>
+      expect(
+        db.query(
+          "UPDATE public.appointments SET status='SCHEDULED',version=version+1,close_key=NULL,closed_at=NULL,cancellation_reason=NULL WHERE id=$1",
+          [original.id],
+        ),
+      ).rejects.toMatchObject({ code: '23514' }),
+    );
+  });
+
+  it('rejects debits added before or after the transaction that completed an appointment', async () => {
+    const productId = await product(),
+      slot = await reserve();
+    const debit = () =>
+      db.query(
+        `INSERT INTO public.stock_movements
+   (id,company_id,product_id,appointment_id,type,quantity,previous_quantity,new_quantity,idempotency_key,created_by_user_id)
+   VALUES ($1,$2,$3,$4,'SERVICE_USAGE',1,5,4,$5,$6)`,
+        [id(), a, productId, slot.id, id(), actor.sub],
+      );
+    await inContext(a, () =>
+      expect(debit()).rejects.toMatchObject({ code: '23514' }),
+    );
+    await complete(slot.id).expect(201);
+    await inContext(a, () =>
+      expect(debit()).rejects.toMatchObject({ code: '23514' }),
+    );
+    expect((await inventory()).debits).toBe(0);
+  });
+
+  it.each(['customer', 'professional'])(
+    'keeps one booking on concurrent %s overlap',
+    async (resource) => {
+      const changes =
+        resource === 'professional'
+          ? { customerId: await client() }
+          : { professionalId: actor.sub };
+      const results = await Promise.all([
+        book(),
+        book({ ...changes, startsAt: overlaps }),
+      ]);
+      expect(results.map((x) => x.status).sort()).toEqual([201, 409]);
+      expect((await get('/appointments')).body).toMatchObject({
+        meta: { total: 1 },
+      });
+    },
+  );
+
+  it('serializes identical retries and prevents a second material debit even under contention', async () => {
+    const key = id(),
+      finish = id(),
+      productId = await product();
+    const requests = await Promise.all(
+      Array.from({ length: 6 }, () => book({}, key)),
+    );
+    expect(requests.map((x) => x.status)).toEqual(Array(6).fill(201));
+    const slot = booking(requests[0]);
+    for (const response of requests) expect(booking(response)).toEqual(slot);
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        complete(slot.id, [{ productId, quantity: 2 }], finish),
+      ),
+    );
+    expect(results.map((x) => x.status)).toEqual(Array(6).fill(201));
+    for (const response of results)
+      expect(booking(response)).toEqual(booking(results[0]));
+    expect(await inventory()).toEqual({
+      stock: [{ stockQuantity: 3, version: 1 }],
+      debits: 1,
+      sales: 0,
+    });
+  });
+
+  it('arbitrates simultaneous cancellation and completion, including inventory', async () => {
+    const slot = await reserve(),
+      productId = await product();
+    const results = await Promise.all([
+      complete(slot.id, [{ productId, quantity: 1 }]),
+      cancel(slot.id),
+    ]);
+    expect(results.map((x) => x.status).sort()).toEqual([201, 409]);
+    const result = booking(await get(path(slot.id)));
+    const used = results[0].status === 201 ? 1 : 0;
+    expect(result.status).toBe(used ? 'COMPLETED' : 'CANCELLED');
+    expect(await inventory()).toEqual({
+      stock: [{ stockQuantity: 5 - used, version: 1 }],
+      debits: used,
+      sales: 0,
+    });
+  });
+
+  it('accepts only one update with the same version and protects the original key', async () => {
+    const key = id(),
+      slot = booking(await book({}, key).expect(201));
+    const changes = await Promise.all(
+      [adjacent, overlaps].map((startsAt) =>
+        edit(path(slot.id), { version: 1, startsAt }),
+      ),
+    );
+    expect(changes.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect(booking(await book({}, key).expect(201))).toEqual(
+      booking(changes.find((x) => x.status === 200)!),
+    );
+  });
+
+  it('sells or consumes the last unit once across modules', async () => {
+    const slot = await reserve(),
+      productId = await product(1),
+      items = [{ productId, quantity: 1 }];
+    const results = await Promise.all([
+      post('/sales', { items }),
+      complete(slot.id, items),
+    ]);
+    expect(results.map((x) => x.status).sort()).toEqual([201, 409]);
+    const sold = results[0].status === 201 ? 1 : 0;
+    expect(await inventory()).toEqual({
+      stock: [{ stockQuantity: 0, version: 1 }],
+      debits: 1 - sold,
+      sales: sold,
+    });
+    expect(booking(await get(path(slot.id))).status).toBe(
+      sold ? 'SCHEDULED' : 'COMPLETED',
+    );
+  });
+
+  it('safely rejects a booking while the professional account is locked, without consuming the key', async () => {
+    const key = id();
+    await inContext(a, async () => {
+      await db.query('UPDATE public.users SET is_active=false WHERE id=$1', [
+        professionalId,
+      ]);
+      await book({}, key).expect(409);
+    });
+    await book({}, key).expect(201);
+  });
 });
