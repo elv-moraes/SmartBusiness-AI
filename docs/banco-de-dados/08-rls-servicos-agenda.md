@@ -24,6 +24,12 @@ O servidor obtém a empresa do JWT e executa as consultas no mesmo `TransactionC
 
 O runtime não pode excluir serviços ou atendimentos, trocar a empresa ou modificar o preço e a duração acordados. Chaves compostas com `company_id` impedem vínculos externos com cliente, usuário responsável, serviço e movimentação.
 
+## Horários
+
+O adaptador PostgreSQL em uso transmite os campos de data e hora em UTC sem o deslocamento. O contexto transacional fixa o fuso do PostgreSQL em UTC para conservar o instante durante a gravação, os filtros e a comparação com o relógio do banco. Por exemplo, `11:00-03:00` corresponde a `14:00Z`. A configuração termina no commit ou rollback. Os testes comparam os horários persistidos com instantes explícitos por outra conexão e verificam a conclusão logo após o início.
+
+A correção afeta operações futuras. Se uma instalação de teste anterior gravou reservas em um fuso diferente de UTC, confira os horários originais antes de reaproveitar a base. Não há ajuste automático dos dados existentes.
+
 ## Concorrência
 
 - Ao reservar ou remarcar, o backend serializa as operações por profissional e depois por cliente, sempre na mesma empresa. A consulta verifica o estado ativo das referências sob bloqueio compartilhado. Uma conta profissional ocupada por edição pode resultar em 409 transitório.

@@ -6,9 +6,9 @@ Atualizado em 31/12/2026 na branch `feat/services-appointments` de `elv-moraes/S
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
 
-## Checkpoint de permissões
+## Checkpoint de horários
 
-Último código anterior em `c03c0cc`. Este checkpoint cria `backend/prisma/migrations/20261231150200_restrict_migration_history/migration.sql` e atualiza `backend/test/tenant-rls.e2e-spec.ts`, `docs/banco-de-dados/08-rls-servicos-agenda.md` e `DEVELOPMENT_STATUS.md`. Para obter o SHA deste conjunto, consultar `git log -1 --oneline`.
+O commit anterior `7ccff28` protegeu o histórico de migrations. Este checkpoint altera `backend/src/prisma/prisma.service.ts` e seu teste unitário, `backend/test/appointments.e2e-spec.ts`, `docs/03-decisoes-de-arquitetura.md`, `docs/banco-de-dados/08-rls-servicos-agenda.md` e `DEVELOPMENT_STATUS.md`. Consultar `git log -1 --oneline` para obter o identificador atual.
 
 ### Histórico de migrations
 
@@ -16,12 +16,18 @@ Em uma instalação limpa de PostgreSQL 18.4 com os privilégios padrão do proj
 
 A [migration de restrição de acesso](backend/prisma/migrations/20261231150200_restrict_migration_history/migration.sql) retira os privilégios de `PUBLIC` e `smartbusiness_app` somente nessa tabela, quando presente. A conta de migrations permanece responsável pelo histórico. As 15 migrations anteriores foram preservadas. A instalação está documentada em [Serviços e agenda no PostgreSQL](docs/banco-de-dados/08-rls-servicos-agenda.md).
 
-## Evidências desta revisão
+### Horários em conexões fora de UTC
 
-- `git status --short --branch`, `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs`, `npm ls --depth=0`, `prisma generate`, `prisma format` e `prisma validate` passaram. O schema não mudou.
-- Antes da alteração, `npm run test:e2e -- --runInBand appointments` passou com 22 testes. Os dois testes de acesso ao histórico falharam no banco com privilégios amplos.
-- Depois de `prisma migrate deploy` em dois bancos locais descartáveis, `prisma migrate status` confirmou 16 migrations. `npm run test:e2e -- --runInBand tenant-rls` passou com 11 testes em cada banco, tanto no caso de concessão prévia quanto no de acesso já restrito. A tentativa de leitura do histórico retornou `42501`.
-- `prisma migrate dev` em banco isolado confirmou a reprodução sem alterações de schema. `eslint test/tenant-rls.e2e-spec.ts --max-warnings=0` passou. A suíte completa, o build e a cobertura desta revisão ainda estão pendentes. O total de 625 testes pertence à execução de `14cec5d`.
+Em PostgreSQL com o fuso de Fortaleza, uma reserva às `11:00-03:00` era devolvida como `14:00Z`, mas a gravação ficava em `17:00Z`. Duas regressões falharam antes da mudança. A comparação SQL do início e do fim não correspondia aos instantes enviados e o servidor respondia 409 ao concluir um atendimento iniciado um minuto antes.
+
+O `PrismaService` agora define UTC somente dentro da transação, na mesma consulta parametrizada que associa a empresa. Uma segunda conexão verifica os instantes reais gravados. Dados preexistentes não foram convertidos. Antes de reaproveitar bases de teste gravadas pela versão anterior com fuso diferente de UTC, conferir os horários contratados.
+
+## Testes na revisão
+
+- Antes da mudança de permissões, a suíte da agenda passou com 22 testes. Em instalação com privilégios padrão amplos, os dois testes do histórico falharam. Após `prisma migrate deploy`, `prisma migrate status` indicou 16 migrations e `npm run test:e2e -- --runInBand tenant-rls` passou com 11 testes em cada um dos dois cenários. `prisma migrate dev` no banco isolado confirmou a reprodução sem mudança de schema.
+- Após o ajuste de horários, `npm test -- --runInBand prisma.service.spec.ts` passou com 6 testes e `npm run test:e2e -- --runInBand appointments` com 24. Os quatro testes selecionados de horários e filtros também passaram com Node em UTC e banco em `Asia/Kathmandu`. O ESLint dos arquivos alterados passou sem avisos.
+
+As repetições completas, o build e a cobertura ainda estão pendentes. A execução anterior de 625 testes está registrada em `14cec5d`.
 
 ## Riscos e pendências
 
@@ -31,7 +37,7 @@ A [migration de restrição de acesso](backend/prisma/migrations/20261231150200_
 
 ## Próxima ação exata
 
-Conferir o HEAD local e remoto. Revisar os conflitos de horário detectados pelo banco durante reservas e remarcações, reenvios e consumo de estoque. Testar instalação do zero e atualização desde `main`, repetir a matriz completa e atualizar o PR. Não fazer merge ou deploy.
+Confirmar o HEAD da branch no GitHub e localmente. Retomar a verificação de uma reserva ou remarcação bloqueada pela restrição de exclusão do PostgreSQL após a consulta de disponibilidade. Repetir a matriz completa, inclusive instalação nova e atualização desde `main`. Manter o PR em rascunho, sem merge nem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

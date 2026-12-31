@@ -119,6 +119,7 @@ Decisões:
 - O contexto da empresa é definido dentro de uma transação Prisma interativa.
 - O PostgreSQL recebe o contexto por `set_config('app.company_id', ..., true)`.
 - O terceiro argumento `true` torna o valor LOCAL à transação.
+- Na mesma consulta, `set_config('TimeZone', 'UTC', true)` mantém as leituras e gravações de instantes em UTC até o fim da transação. O servidor e as demais conexões preservam o fuso configurado.
 - Nunca usar `SET` de sessão global para `companyId`.
 - Todas as queries protegidas por esse padrão devem usar o mesmo `TransactionClient` recebido no callback.
 - O `companyId` não deve ser armazenado como estado mutável no `PrismaService`.

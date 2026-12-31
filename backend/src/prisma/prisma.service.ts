@@ -34,7 +34,12 @@ export class PrismaService
     options?: { isolationLevel: Prisma.TransactionIsolationLevel },
   ): Promise<T> {
     return this.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT set_config('app.company_id', ${companyId}, true)`;
+      // The pg adapter binds UTC calendar fields without an offset. Keep the
+      // database clock and timestamptz I/O in UTC for this transaction only.
+      await tx.$queryRaw`
+        SELECT set_config('app.company_id', ${companyId}, true) AS tenant,
+               set_config('TimeZone', 'UTC', true) AS timezone
+      `;
 
       return callback(tx);
     }, options);

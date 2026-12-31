@@ -444,6 +444,49 @@ describe('Services and scheduling on PostgreSQL', () => {
     });
   });
 
+  it('persists the actual instant across offsets, rescheduling and replay', async () => {
+    const key = id();
+    const slot = booking(await book({}, key).expect(201));
+    const moved = '2025-10-14T00:15:00.123+05:30';
+    const updated = booking(
+      await edit(path(slot.id), { version: 1, startsAt: moved }).expect(200),
+    );
+    // An API round trip alone can hide matching write and read offsets.
+    await inContext(a, async () => {
+      await db.query("SET LOCAL TIME ZONE 'America/Fortaleza'");
+      const result = await db.query(
+        `SELECT original_starts_at = $1::timestamptz AS original,
+                starts_at = $2::timestamptz AS start,
+                ends_at = $2::timestamptz + interval '1 hour' AS finish
+         FROM public.appointments WHERE company_id = $3 AND id = $4`,
+        [begins, moved, a, slot.id],
+      );
+      expect(result.rows).toEqual([
+        { original: true, start: true, finish: true },
+      ]);
+    });
+    expect(updated.startsAt).toBe('2025-10-13T18:45:00.123Z');
+    expect(
+      booking(await book({ startsAt: slot.startsAt }, key).expect(201)),
+    ).toEqual(updated);
+  });
+
+  it('allows completion just after the database start time', async () => {
+    const { rows } = await db.query<{ instant: Date }>(
+      "SELECT clock_timestamp() - interval '1 minute' AS instant",
+    );
+    const slot = await reserve({ startsAt: rows[0].instant.toISOString() });
+    await complete(slot.id).expect(201);
+    await inContext(a, async () => {
+      const result = await db.query(
+        `SELECT closed_at BETWEEN starts_at AND clock_timestamp() AS valid
+         FROM public.appointments WHERE company_id = $1 AND id = $2`,
+        [a, slot.id],
+      );
+      expect(result.rows).toEqual([{ valid: true }]);
+    });
+  });
+
   it('prevents premature completion while permitting cancellation', async () => {
     const future = await reserve({ startsAt: '2099-06-10T10:00:00Z' });
     const key = id();
