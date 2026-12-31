@@ -3,7 +3,34 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import type { PrismaTransactionClient } from '../prisma/prisma.service';
+
+function slotConflict(): never {
+  throw new ConflictException(
+    'O cliente ou o profissional já tem um atendimento nesse horário.',
+  );
+}
+
+// An independent transaction may commit after the availability check.
+// Only translate PostgreSQL exclusion violations for appointment writes.
+export function handleSlotError(error: unknown): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.meta?.modelName === 'Appointment'
+  ) {
+    const adapter = error.meta.driverAdapterError;
+    const cause = adapter instanceof Error ? adapter.cause : undefined;
+    if (
+      typeof cause === 'object' &&
+      cause !== null &&
+      'originalCode' in cause &&
+      cause.originalCode === '23P01'
+    )
+      slotConflict();
+  }
+  throw error;
+}
 
 export async function lockCommand(
   tx: PrismaTransactionClient,
@@ -89,10 +116,7 @@ export async function reserveSlot(
     },
     select: { id: true },
   });
-  if (conflict)
-    throw new ConflictException(
-      'O cliente ou o profissional já tem um atendimento nesse horário.',
-    );
+  if (conflict) slotConflict();
   return {
     ...slot,
     durationMinutes,

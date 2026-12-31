@@ -11,7 +11,7 @@ import type {
   PrismaTransactionClient,
 } from '../prisma/prisma.service';
 import type { StockMovementsService } from '../stock-movements/stock-movements.service';
-import { interval, reserveSlot } from './appointment-slot';
+import { handleSlotError, interval, reserveSlot } from './appointment-slot';
 import { AppointmentsService } from './appointments.service';
 import { ListAppointmentsDto } from './dto/appointment.dto';
 
@@ -205,6 +205,30 @@ describe('Reservation rules', () => {
     tx.appointment.findFirst.mockResolvedValue({ id: 'taken' });
     await expect(reserve()).rejects.toThrow(ConflictException);
   });
+  it('translates only PostgreSQL exclusion errors on appointments', () => {
+    const failure = (modelName: string, originalCode: string) =>
+      new Prisma.PrismaClientKnownRequestError('database error', {
+        clientVersion: 'test',
+        code: 'P2039',
+        meta: {
+          modelName,
+          driverAdapterError: new Error('driver error', {
+            cause: { originalCode },
+          }),
+        },
+      });
+    expect(() => handleSlotError(failure('Appointment', '23P01'))).toThrow(
+      ConflictException,
+    );
+    for (const error of [
+      failure('Appointment', '23514'),
+      failure('Product', '23P01'),
+      new Error('unrelated failure'),
+    ]) {
+      expect(() => handleSlotError(error)).toThrow(error);
+    }
+  });
+
   it('keeps the original duration and price when moving an appointment', async () => {
     tx.$queryRaw.mockResolvedValueOnce(identity).mockResolvedValue(terms);
     tx.appointment.findFirst

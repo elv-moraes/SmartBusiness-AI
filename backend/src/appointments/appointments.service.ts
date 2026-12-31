@@ -15,7 +15,7 @@ import {
   type PrismaTransactionClient,
 } from '../prisma/prisma.service';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
-import { lockCommand, reserveSlot } from './appointment-slot';
+import { handleSlotError, lockCommand, reserveSlot } from './appointment-slot';
 import type {
   BookAppointmentDto,
   CancelAppointmentDto,
@@ -235,7 +235,7 @@ export class AppointmentsService {
         });
         return detail({ ...row, movements: [] });
       },
-    );
+    ).catch(handleSlotError);
   }
 
   reschedule(actor: JwtPayload, id: string, dto: RescheduleDto) {
@@ -268,7 +268,7 @@ export class AppointmentsService {
         });
         return detail({ ...updated, movements: [] });
       },
-    );
+    ).catch(handleSlotError);
   }
 
   close(

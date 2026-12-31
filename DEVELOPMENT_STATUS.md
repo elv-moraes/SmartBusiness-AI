@@ -6,9 +6,9 @@ Atualizado em 31/12/2026 na branch `feat/services-appointments` de `elv-moraes/S
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
 
-## Checkpoint de horários
+## Checkpoint de concorrência
 
-O commit anterior `7ccff28` protegeu o histórico de migrations. Este checkpoint altera `backend/src/prisma/prisma.service.ts` e seu teste unitário, `backend/test/appointments.e2e-spec.ts`, `docs/03-decisoes-de-arquitetura.md`, `docs/banco-de-dados/08-rls-servicos-agenda.md` e `DEVELOPMENT_STATUS.md`. Consultar `git log -1 --oneline` para obter o identificador atual.
+`7ccff28` tratou o histórico de migrations. A última correção funcional anterior, `2733229`, ajustou os fusos. Este checkpoint altera `backend/src/appointments/appointment-slot.ts`, `appointments.service.ts` e `appointments.service.spec.ts` no mesmo módulo, `backend/test/appointments.e2e-spec.ts`, `docs/banco-de-dados/08-rls-servicos-agenda.md` e `DEVELOPMENT_STATUS.md`. Usar `git log -1 --oneline` para conferir o identificador.
 
 ### Histórico de migrations
 
@@ -22,12 +22,17 @@ Em PostgreSQL com o fuso de Fortaleza, uma reserva às `11:00-03:00` era devolvi
 
 O `PrismaService` agora define UTC somente dentro da transação, na mesma consulta parametrizada que associa a empresa. Uma segunda conexão verifica os instantes reais gravados. Dados preexistentes não foram convertidos. Antes de reaproveitar bases de teste gravadas pela versão anterior com fuso diferente de UTC, conferir os horários contratados.
 
+### Disputa de horários
+
+Se uma transação independente confirmasse a ocupação após a consulta de disponibilidade, a restrição do banco impedia a duplicação, mas a API respondia 500. O código agora reconhece apenas a violação de exclusão `23P01` do modelo `Appointment` na reserva e na remarcação. Ambos os casos retornam 409. A chave continua disponível após a recusa e uma remarcação recusada preserva a reserva anterior. Os testes usam duas conexões e aguardam o bloqueio real no PostgreSQL.
+
 ## Testes na revisão
 
 - Antes da mudança de permissões, a suíte da agenda passou com 22 testes. Em instalação com privilégios padrão amplos, os dois testes do histórico falharam. Após `prisma migrate deploy`, `prisma migrate status` indicou 16 migrations e `npm run test:e2e -- --runInBand tenant-rls` passou com 11 testes em cada um dos dois cenários. `prisma migrate dev` no banco isolado confirmou a reprodução sem mudança de schema.
 - Após o ajuste de horários, `npm test -- --runInBand prisma.service.spec.ts` passou com 6 testes e `npm run test:e2e -- --runInBand appointments` com 24. Os quatro testes selecionados de horários e filtros também passaram com Node em UTC e banco em `Asia/Kathmandu`. O ESLint dos arquivos alterados passou sem avisos.
+- No teste de conflito confirmado após a consulta, a reserva e a remarcação retornaram 500 antes do ajuste e 409 depois. `npm test -- --runInBand appointments.service.spec` passou com 25 testes. `npm run test:e2e -- --runInBand appointments --randomize --seed=312612 --showSeed` passou com 26 testes. ESLint com zero avisos e `tsc --noEmit --incremental false` passaram.
 
-As repetições completas, o build e a cobertura ainda estão pendentes. A execução anterior de 625 testes está registrada em `14cec5d`.
+A suíte completa, a cobertura e o build após as correções ainda estão pendentes.
 
 ## Riscos e pendências
 
@@ -37,7 +42,7 @@ As repetições completas, o build e a cobertura ainda estão pendentes. A execu
 
 ## Próxima ação exata
 
-Confirmar o HEAD da branch no GitHub e localmente. Retomar a verificação de uma reserva ou remarcação bloqueada pela restrição de exclusão do PostgreSQL após a consulta de disponibilidade. Repetir a matriz completa, inclusive instalação nova e atualização desde `main`. Manter o PR em rascunho, sem merge nem deploy.
+Conferir os commits local e remoto. Revisar a visibilidade do vínculo de estoque com o atendimento após mudanças de perfil e concluir as validações em banco limpo e atualizado desde `main`. Registrar os resultados e manter o PR em rascunho sem merge ou deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

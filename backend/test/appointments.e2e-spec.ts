@@ -815,6 +815,70 @@ describe('Services and scheduling on PostgreSQL', () => {
     );
   });
 
+  it.each(['booking', 'rescheduling'])(
+    'returns 409 on a late exclusion conflict during %s',
+    async (operation) => {
+      // Exercise each exclusion separately, sharing only one participant.
+      const competing = await reserve({
+        startsAt: '2025-10-13T16:00:00Z',
+        ...(operation === 'booking'
+          ? { customerId: await client() }
+          : { professionalId: actor.sub }),
+      });
+      const original =
+        operation === 'rescheduling'
+          ? await reserve({ startsAt: adjacent })
+          : undefined;
+      const key = id();
+      const attempt = () =>
+        original
+          ? edit(path(original.id), { startsAt: begins, version: 1 })
+          : book({}, key);
+
+      // An independent transaction moves into the slot. Until it commits,
+      // the availability query sees the old time but the GiST check waits.
+      await db.query('BEGIN');
+      let pending: Promise<request.Response> | undefined;
+      try {
+        await db.query("SELECT set_config('app.company_id',$1,true)", [a]);
+        await db.query(
+          `UPDATE public.appointments SET starts_at=$1, ends_at=$1::timestamptz+interval '1 hour',
+             version=version+1 WHERE id=$2 AND company_id=$3`,
+          [begins, competing.id, a],
+        );
+        pending = attempt().then((response) => response);
+        const deadline = Date.now() + 3000;
+        for (;;) {
+          const waiting = await db.query(
+            `SELECT 1 FROM pg_locks WHERE NOT granted
+             AND pg_backend_pid() = ANY(pg_blocking_pids(pid)) LIMIT 1`,
+          );
+          if (waiting.rowCount) break;
+          if (Date.now() >= deadline)
+            throw new Error('Expected a conflicting write');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await db.query('COMMIT');
+      } catch (error) {
+        await db.query('ROLLBACK');
+        await pending;
+        throw error;
+      }
+      const response = await pending;
+      expect(response.status).toBe(409);
+      expect(response.body).toMatchObject({
+        message:
+          'O cliente ou o profissional já tem um atendimento nesse horário.',
+      });
+      if (original)
+        expect(booking(await get(path(original.id)).expect(200))).toEqual(
+          original,
+        );
+      await cancel(competing.id, id(), 2).expect(201);
+      await attempt().expect(original ? 200 : 201);
+    },
+  );
+
   it('rejects debits added before or after the transaction that completed an appointment', async () => {
     const productId = await product(),
       slot = await reserve();
