@@ -287,4 +287,80 @@ describe('Reservation rules', () => {
       await expect(complete()).rejects.toThrow(ConflictException);
     expect(stock.recordServiceUsage).not.toHaveBeenCalled();
   });
+
+  it('includes movement identifiers only in the private detail', async () => {
+    tx.appointment.findFirst.mockResolvedValue({
+      ...row,
+      status: 'COMPLETED',
+      closeKey: 'key',
+      movements: [{ id: 'movement', productId: 'part', quantity: 1 }],
+    });
+    const visit = await service.findOne(actor, row.id);
+    expect(visit.materials).toEqual([
+      { movementId: 'movement', productId: 'part', quantity: 1 },
+    ]);
+    expect(visit).not.toHaveProperty('closeKey');
+  });
+  it('rejects a move to the same instant before reserving another slot', async () => {
+    tx.appointment.findFirst.mockResolvedValue(row);
+    await expect(
+      service.reschedule(actor, row.id, {
+        version: 1,
+        startsAt: start.toISOString(),
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.appointment.update).not.toHaveBeenCalled();
+  });
+  it('uses the database clock to reject premature completion', async () => {
+    tx.$queryRaw
+      .mockResolvedValueOnce(identity)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ now: new Date(start.getTime() - 1) }]);
+    tx.appointment.findFirst
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce(null);
+    await expect(complete()).rejects.toThrow(ConflictException);
+    expect(tx.appointment.update).not.toHaveBeenCalled();
+  });
+  it('cancels without any inventory operation and returns matching retries', async () => {
+    const closed = {
+      ...row,
+      status: 'CANCELLED',
+      closeKey: 'cancel',
+      cancellationReason: 'Motivo',
+      version: 2,
+    };
+    tx.appointment.findFirst
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(closed);
+    tx.$queryRaw
+      .mockResolvedValueOnce(identity)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ now: new Date(start.getTime() - 1) }]);
+    const cancel = () =>
+      service.close(actor, row.id, 'cancel', { version: 1, reason: 'Motivo' });
+    const receipt = await cancel();
+    expect(receipt.status).toBe('CANCELLED');
+    expect(await cancel()).toEqual(receipt);
+    expect(tx.appointment.update).toHaveBeenCalledTimes(1);
+    expect(stock.recordServiceUsage).not.toHaveBeenCalled();
+  });
+  it('does not return a prior completion to an incompatible request', async () => {
+    const closed = {
+      ...row,
+      status: 'COMPLETED',
+      closeKey: 'key',
+      version: 2,
+      movements: [{ id: 'm', productId: 'item', quantity: 2 }],
+    };
+    tx.appointment.findFirst.mockResolvedValue(closed);
+    await expect(complete()).resolves.toMatchObject({ status: 'COMPLETED' });
+    await expect(
+      service.close(actor, row.id, 'key', { version: 2, materials: [] }),
+    ).rejects.toThrow(ConflictException);
+    expect(stock.recordServiceUsage).not.toHaveBeenCalled();
+  });
 });
