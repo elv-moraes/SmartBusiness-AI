@@ -538,6 +538,36 @@ describe('Services and scheduling on PostgreSQL', () => {
     }).expect(400);
   });
 
+  it('rechecks visibility and prevents caching of appointment links on stock reads', async () => {
+    const manager = await createTestActor(prisma, a, 'MANAGER');
+    const token = jwt.sign(manager);
+    const slot = await reserve();
+    const completed = booking(
+      await complete(slot.id, [
+        { productId: await product(), quantity: 1 },
+      ]).expect(201),
+    );
+    const movementId = completed.materials[0].movementId;
+    const read = async () => {
+      const list = await get('/stock-movements?type=SERVICE_USAGE', token)
+        .expect(200)
+        .expect('Cache-Control', 'private, no-store');
+      const detail = await get('/stock-movements/' + movementId, token)
+        .expect(200)
+        .expect('Cache-Control', 'private, no-store');
+      expect((list.body as { data: unknown[] }).data).toEqual([detail.body]);
+      expect(list.body).toMatchObject({ meta: { total: 1 } });
+      return detail.body as { id: string; appointmentId?: string };
+    };
+    expect(await read()).toMatchObject({
+      id: movementId,
+      appointmentId: slot.id,
+    });
+    await edit('/users/' + manager.sub, { role: 'EMPLOYEE' }).expect(200);
+    expect(await read()).not.toHaveProperty('appointmentId');
+    await get(path(slot.id), token).expect(403);
+  });
+
   it('rolls back status, partial debit and key after insufficient stock, then permits a corrected command', async () => {
     const [first, last] = [await product(), await product()].sort();
     const scheduled = await reserve();
