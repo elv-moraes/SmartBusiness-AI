@@ -14,6 +14,7 @@ import { ProductsModule } from './products/products.module';
 import { StockMovementsModule } from './stock-movements/stock-movements.module';
 import { CustomersModule } from './customers/customers.module';
 import { ServicesModule } from './services/services.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 import { SalesModule } from './sales/sales.module';
 import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
 
@@ -41,6 +42,7 @@ import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
     StockAlertsModule,
     CustomersModule,
     ServicesModule,
+    AppointmentsModule,
     SalesModule,
   ],
   controllers: [AppController],
