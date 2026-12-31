@@ -1,36 +1,25 @@
 # Business AI — Estado do desenvolvimento
 
-Atualizado em 31/12/2026. O protocolo de checkpoints agora é obrigatório também em AGENTS.md (commit a6a8d6ff). Este arquivo é um checkpoint operacional, não uma certificação de segurança.
+Atualizado em 31/12/2026 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. O protocolo de [AGENTS.md](AGENTS.md) vale para cada etapa.
 
-## Estado atual
-- Repositório: elv-moraes/SmartBusiness-AI.
-- Branch ativa: `feat/services-appointments`.
-- Último commit anterior a este checkpoint: [6138c710](https://github.com/elv-moraes/SmartBusiness-AI/commit/6138c710a9a12046fb4b2f061f1b474abdadf285), documentação de regras, permissões e uso da agenda e materiais.
-- [PR #11](https://github.com/elv-moraes/SmartBusiness-AI/pull/11) (Clientes) confirmado como integrado à main.
-- PR #12 não localizado na consulta. Confirmar se existe outro PR para a branch antes de abrir um novo.
-- Alterações locais não enviadas não são visíveis neste checkpoint.
+## Estado recuperado
 
-## Funcionalidades registradas
-A documentação da branch indica implementação de catálogo de serviços, reservas, remarcações, prevenção de sobreposição, histórico de atendimentos, conclusão/cancelamento, idempotência e baixa transacional de materiais (SERVICE_USAGE). Também registra RLS, controle de versão e permissões por papel. A implementação e os resultados dos testes precisam ser conferidos na retomada; documentação não substitui validação.
-Referências: [AGENTS.md](AGENTS.md), [contrato](docs/especificacoes/07-servicos-e-agenda.md), [RLS](docs/banco-de-dados/08-rls-servicos-agenda.md), [roadmap](docs/02-roadmap-de-desenvolvimento.md).
+- A `main` está em `2a817a3`, com [Clientes](https://github.com/elv-moraes/SmartBusiness-AI/pull/11) integrado. O último commit de implementação da agenda é `7fe7061`. O último commit de código de teste é `34d3e47`.
+- O checkpoint remoto `961d457` inclui os três commits documentais posteriores a `6138c71`. A cópia local estava limpa em `6138c71`. A sincronização preservou todos os arquivos e confirmou a mesma árvore Git de `backend` em ambos os pontos.
+- Esta etapa alterou somente `DEVELOPMENT_STATUS.md`. A consulta ao GitHub não localizou PR para a branch nem execuções de Actions no checkpoint.
+- Catálogo, reservas, remarcação, histórico por cliente, cancelamento, conclusão e consumo de materiais estão implementados. Consulte o [contrato](docs/especificacoes/07-servicos-e-agenda.md), o [isolamento](docs/banco-de-dados/08-rls-servicos-agenda.md) e o [roadmap](docs/02-roadmap-de-desenvolvimento.md).
 
-## Validações
-O PR #11 registra 356 testes unitários em 30 suítes e 151 e2e em 9 suítes aprovados, além de Prisma, lint, TypeScript, build e testes de isolamento. Esses resultados são históricos, não comprovam a branch atual.
-Nesta atualização foi consultado o GitHub e a documentação; nenhum teste local foi executado. Resultados da agenda e da main após merge ainda precisam ser recuperados ou reproduzidos.
+## Evidências e validações
 
-## Pendências e riscos
-- Recuperar alterações locais eventualmente não enviadas, sem sobrescrever trabalho existente.
-- Confirmar código, migrations, segurança multiempresa, concorrência, permissões e resultados de CI/testes da agenda.
-- Fornecedores, cobrança de atendimentos, pagamentos e envio automático de alertas continuam pendentes conforme roadmap.
-- Não duplicar baixas de estoque na futura cobrança.
-- Nenhum merge ou deploy autorizado por este checkpoint.
+- Nesta retomada, `git status --short --branch`, `git rev-parse`, `git log`, `git diff --check main HEAD` e `git fsck --no-reflogs --no-dangling` confirmaram a sincronização e a integridade da cópia.
+- Registros recuperados do mesmo backend em 31/12/2026 mostram `npm test` com 452 testes unitários e `npm run test:e2e` com 173 de integração aprovados. Também passaram as repetições aleatórias e a integração em paralelo. Nesta etapa de recuperação ainda não houve nova execução.
+- A instalação limpa e a atualização de 13 para 15 migrations foram testadas no PostgreSQL 18.4 isolado. O ensaio de atualização preservou login, clientes, comprovantes, cancelamento e estoque. A API compilada aceitou um atendimento sem materiais e um com 100 produtos, sem duplicação no reenvio.
 
-## Próxima ação exata
-1. Ler AGENTS.md e este arquivo; verificar git status, branch, HEAD e remoto. Preservar mudanças locais.
-2. Comparar a branch com main e com o último checkpoint; verificar PRs existentes e CI.
-3. Revisar implementação e testes da agenda contra o contrato e as regras de segurança.
-4. Executar validações aplicáveis: Prisma format/validate/generate, status e diff de migrations em banco local isolado, dependências, formatação, lint, TypeScript, build, testes unitários e e2e, RLS e concorrência. Registrar comandos, resultados e falhas reais.
-5. Corrigir falhas, repetir validações, salvar checkpoint e abrir Draft PR conforme autorização anterior, se ainda não existir. Não fazer merge nem deploy.
+## Pendências e próxima ação
+
+Revisar a implementação, repetir Prisma, formatação, lint, TypeScript, build, testes e verificações de permissões e concorrência em bancos locais isolados. Registrar os resultados e as correções necessárias em outro checkpoint. Conferir novamente o GitHub e abrir o Draft PR autorizado se ainda estiver ausente.
+
+O banco requer `btree_gist`. A futura cobrança deverá reutilizar as baixas de materiais. Fornecedores, cobranças, pagamentos e alertas automáticos continuam pendentes. Sem autorização para merge ou deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
