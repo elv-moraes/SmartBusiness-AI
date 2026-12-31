@@ -6,6 +6,9 @@ O banco de destino e o banco temporário do Prisma precisam oferecer a extensão
 
 1. [Tipo de consumo](../../backend/prisma/migrations/20261231150000_service_usage_type/migration.sql) adiciona `SERVICE_USAGE` ao enum de estoque. O PostgreSQL precisa confirmar essa alteração antes de usar o valor em restrições.
 2. [Serviços e atendimentos](../../backend/prisma/migrations/20261231150100_services_and_appointments/migration.sql) cria as tabelas, referências, índices, restrições, gatilhos e políticas numa transação. O identificador de atendimento é opcional nas movimentações existentes.
+3. [Histórico de migrations](../../backend/prisma/migrations/20261231150200_restrict_migration_history/migration.sql) remove o acesso de `PUBLIC` e de `smartbusiness_app` a `public._prisma_migrations`. Uma instalação nova pode conceder esse acesso quando os privilégios padrão em tabelas são configurados antes da primeira execução do Prisma. A conta de migrations continua administrando o histórico. A reprodução do schema em um banco temporário também funciona quando essa tabela está ausente.
+
+Em uma instalação nova, conclua as migrations e confirme as permissões antes de iniciar a API. A [suíte de isolamento](../../backend/test/tenant-rls.e2e-spec.ts) verifica os privilégios efetivos e exige que a leitura do histórico pela conta da aplicação falhe com `42501` mesmo com uma empresa ativa.
 
 A atualização cria índices e revalida a aritmética das movimentações. Planeje uma janela compatível com o volume de estoque antes de usar em uma base grande. Preserve as migrations anteriores. O Prisma CLI usa `MIGRATION_DATABASE_URL` e a API usa `DATABASE_URL`.
 

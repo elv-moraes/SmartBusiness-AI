@@ -80,6 +80,14 @@ describe('User and company RLS (local PostgreSQL)', () => {
     };
   }
 
+  it('denies runtime reads of migration history even with an active tenant', async () => {
+    await rollback(tenants.a, async () => {
+      await expect(
+        sql.query('SELECT 1 FROM public._prisma_migrations LIMIT 1'),
+      ).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+
   it('confirms all current tenant tables use RLS and a separate owner', async () => {
     const tables = await sql.query(`
       SELECT relname, pg_get_userbyid(relowner) AS owner, relrowsecurity, relforcerowsecurity
