@@ -40,8 +40,10 @@ function averageDaysBetweenPurchases(
 ) {
   if (!first || !last || count < 2) return null;
   // N purchases define N - 1 intervals, including same-day ones.
-  const elapsedDays = (last.getTime() - first.getTime()) / dayMs;
-  return Number((elapsedDays / (count - 1)).toFixed(2));
+  // Round in hundredths of a day so exact ties such as 2.675 round up.
+  const elapsedMs = last.getTime() - first.getTime();
+  const hundredthDayMs = dayMs / 100;
+  return Math.round(elapsedMs / (hundredthDayMs * (count - 1))) / 100;
 }
 
 @Injectable()

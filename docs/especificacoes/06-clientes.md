@@ -37,7 +37,9 @@ Somente o nome é obrigatório. O sistema admite homônimos e contatos compartil
 | `isActive` | Booleano disponível na edição |
 | `version` | Inteiro obrigatório na edição, obtido na leitura mais recente |
 
-A API remove espaços nas extremidades dos textos. Na edição, o campo omitido conserva o valor. Use `null` para apagar e-mail, telefone ou anotações. O servidor define a empresa a partir da conta autenticada e gera o UUID, `createdAt` e `updatedAt`.
+A API remove espaços nas extremidades dos textos e rejeita sequências Unicode inválidas com HTTP 400. Os limites máximos de nome, busca e anotações contam pontos de código Unicode, como no PostgreSQL. Um emoji pode ocupar mais de um ponto de código.
+
+Na edição, o campo omitido conserva o valor. Use `null` para apagar e-mail, telefone ou anotações. O servidor define a empresa a partir da conta autenticada e gera o UUID, `createdAt` e `updatedAt`.
 
 Para desativar um cadastro que está na primeira versão, envie ao `PATCH` o seguinte corpo.
 
@@ -66,7 +68,7 @@ Consulte `GET /sales?customerId=<uuid>` para ver o histórico paginado. É poss�
 | `count` | Quantidade de vendas concluídas |
 | `total` | Soma dos valores após descontos em texto decimal com duas casas. Pagamentos são tratados separadamente |
 | `firstPurchaseAt` e `lastPurchaseAt` | Datas da primeira e da última compra, ou `null` se não houver compras |
-| `averageDaysBetweenPurchases` | Dias entre a primeira e a última compra divididos por `count - 1`, com arredondamento para duas casas. Requer pelo menos duas compras |
+| `averageDaysBetweenPurchases` | Dias entre a primeira e a última compra divididos por `count - 1`, com arredondamento para duas casas ao final. Em caso de empate, 2,675 dias passam a 2,68. Requer pelo menos duas compras |
 | `daysSinceLastPurchase` | Períodos completos de 24 horas desde a última compra, ou `null` sem compras |
 
 Se um cliente fez três compras e a última ocorreu dez dias após a primeira, o intervalo médio foi de cinco dias. Com menos de duas compras, a média é `null`. Sem compras concluídas, a quantidade é zero e o total é `"0.00"`. O tempo sem comprar não desativa o cadastro.

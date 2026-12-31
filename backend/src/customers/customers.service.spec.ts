@@ -151,6 +151,28 @@ describe('Customer transactions', () => {
       purchaseSummary: { count: 3, averageDaysBetweenPurchases: 2.75 },
     });
   });
+  it.each([
+    [0, 0],
+    [231119999, 2.67],
+    [231120000, 2.68],
+    [231120001, 2.68],
+  ])(
+    'rounds the average only once at %i milliseconds between purchases',
+    async (intervalMs, expected) => {
+      const first = new Date('2026-11-11T00:00:00Z');
+      tx.customer.findFirst.mockResolvedValue(customer);
+      tx.sale.aggregate.mockResolvedValue({
+        _sum: { total: new Prisma.Decimal('18.00') },
+        _count: { _all: 3 },
+        _min: { createdAt: first },
+        _max: { createdAt: new Date(first.getTime() + 2 * intervalMs) },
+      });
+      await expect(service.findOne(actor, customer.id)).resolves.toMatchObject({
+        purchaseSummary: { count: 3, averageDaysBetweenPurchases: expected },
+      });
+    },
+  );
+
   it('returns an empty summary when no completed sales remain', async () => {
     tx.customer.findFirst.mockResolvedValue(customer);
     tx.sale.aggregate.mockResolvedValue({

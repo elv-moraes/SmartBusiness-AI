@@ -37,6 +37,39 @@ describe('Customer input', () => {
     });
   });
 
+  it('keeps valid Unicode at the column limits after trimming', async () => {
+    const name = 'A'.repeat(118) + '✈️';
+    const notes = '🛍️'.repeat(500);
+    await expect(
+      create({ name: ' ' + name + ' ', notes }),
+    ).resolves.toMatchObject({ name, notes });
+    await expect(update({ version: 1, name, notes })).resolves.toMatchObject({
+      name,
+      notes,
+    });
+    await expect(list({ search: name })).resolves.toMatchObject({
+      search: name,
+    });
+  });
+
+  it.each([
+    { name: 'A'.repeat(119) + '✈️' },
+    { notes: 'a'.repeat(999) + '\u2708\ufe0e' },
+    { name: 'Ana\ud800' },
+    { notes: 'a\udc00b' },
+    { email: 'a\ud800@example.test' },
+  ])(
+    'rejects invalid Unicode or excess code points on both writes %#',
+    async (fields) => {
+      await expect(create({ name: 'Ana', ...fields })).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(update({ version: 1, ...fields })).rejects.toThrow(
+        BadRequestException,
+      );
+    },
+  );
+
   it.each([
     {},
     { name: null },
@@ -107,6 +140,8 @@ describe('Customer input', () => {
     { limit: '101' },
     { page: '0' },
     { search: ' ' },
+    { search: 'A'.repeat(119) + '✈️' },
+    { search: 'Ana\udc00' },
     { isActive: '0' },
     { isActive: ['true', 'false'] },
     { companyId: 'other' },

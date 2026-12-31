@@ -215,6 +215,20 @@ describe('Customers, tenant isolation and sales history', () => {
     expect((await detail(id)).body).toMatchObject({ version: 1 });
   });
 
+  it('preserves valid Unicode and rejects invalid writes without changing data or version', async () => {
+    const name = 'A'.repeat(118) + '✈️';
+    const notes = '🛍️'.repeat(500);
+    const id = idOf(await add({ name, notes }).expect(201));
+    await add({ name: name + 'x' }).expect(400);
+    await add({ name: 'Ana', email: 'ana\ud800@example.test' }).expect(400);
+    await edit(id, { version: 1, notes: notes + 'x' }).expect(400);
+    await edit(id, { version: 1, name: 'Ana\udc00' }).expect(400);
+    expect((await detail(id)).body).toMatchObject({ name, notes, version: 1 });
+    expect((await get('/customers').expect(200)).body).toMatchObject({
+      meta: { total: 1 },
+    });
+  });
+
   it('searches literal names and paginates homonyms in stable UUID order', async () => {
     const ids = [await create('Ana'), await create('Ana')].sort();
     const literal = await create('BIA 10%_\\');

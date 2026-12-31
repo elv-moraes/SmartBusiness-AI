@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -15,11 +16,27 @@ import {
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { trimString } from '../../products/dto/product-validation';
 
+// PostgreSQL counts code points, including emoji variation selectors.
+// In Unicode mode a valid surrogate pair is one point. Cs rejects unpaired halves.
+function NameText() {
+  return Matches(/^[^\p{Cc}\p{Cs}]{1,120}$/u, {
+    message:
+      '$property deve ter até 120 caracteres válidos, sem caracteres de controle.',
+  });
+}
+
+function normalizeEmail({ value }: { value: unknown }): unknown {
+  if (typeof value !== 'string') return value;
+  // IsEmail checks the byte length via encodeURI, which throws on malformed UTF-16.
+  if (/\p{Cs}/u.test(value)) {
+    throw new BadRequestException(['E-mail inválido.']);
+  }
+  return value.trim().toLowerCase();
+}
+
 class ContactDto {
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(normalizeEmail)
   @IsEmail()
   @Matches(/^[^\s\p{Cc}]+$/u)
   @MaxLength(254)
@@ -36,8 +53,9 @@ class ContactDto {
   @Transform(trimString)
   @IsString()
   @MinLength(1)
-  @MaxLength(1000)
-  @Matches(/^[^\0]*$/)
+  @Matches(/^[^\0\p{Cs}]{1,1000}$/u, {
+    message: 'As anotações devem ter de 1 a 1.000 caracteres válidos.',
+  })
   notes?: string | null;
 }
 
@@ -45,8 +63,7 @@ export class CreateCustomerDto extends ContactDto {
   @Transform(trimString)
   @IsString()
   @MinLength(2)
-  @MaxLength(120)
-  @Matches(/^\P{Cc}+$/u)
+  @NameText()
   name: string;
 }
 
@@ -60,8 +77,7 @@ export class UpdateCustomerDto extends ContactDto {
   @Transform(trimString)
   @IsString()
   @MinLength(2)
-  @MaxLength(120)
-  @Matches(/^\P{Cc}+$/u)
+  @NameText()
   name?: string;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
@@ -74,8 +90,7 @@ export class ListCustomersDto extends PaginationDto {
   @Transform(trimString)
   @IsString()
   @MinLength(1)
-  @MaxLength(120)
-  @Matches(/^\P{Cc}+$/u)
+  @NameText()
   search?: string;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
