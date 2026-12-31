@@ -105,14 +105,14 @@ Decisões:
 
 - `companyId` continua vindo do usuário autenticado.
 - Services continuam filtrando dados por `companyId`.
-- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `customers`, `sales`, `sale_items` e `sale_cancellations`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
+- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `customers`, `sales`, `sale_items`, `sale_cancellations`, `services` e `appointments`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
 - O runtime não é proprietário das tabelas, não é superusuário e não tem `BYPASSRLS`. O proprietário continua privilegiado porque `FORCE ROW LEVEL SECURITY` fica desabilitado.
 - Em `companies`, compara-se `id` ao contexto da transação. Nas demais tabelas, compara-se `company_id`. A expressão `NULLIF(current_setting('app.company_id', true), '')::uuid` nega acesso quando o contexto falta ou está vazio.
-- A cobertura inclui as nove tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
+- A cobertura inclui as onze tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
 
 ## 10.1. Contexto transacional multiempresa
 
-O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas nove tabelas.
+O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas onze tabelas.
 
 Decisões:
 
@@ -189,7 +189,7 @@ O acesso direto a `users.password_hash` por SELECT está revogado para a aplica�
 
 ## 10.7. Revalidação de permissões
 
-Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque, Clientes e Vendas usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
+Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque, Clientes, Vendas, Serviços e Agenda usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
 
 O helper abre `withCompanyContext` e consulta a conta pelo identificador `sub` e pela empresa do JWT. O serviço só prossegue quando a conta está ativa e o perfil atual e o perfil assinado permitem a ação. Os filtros de empresa e as políticas de RLS continuam em vigor.
 
@@ -210,6 +210,12 @@ Os [testes de permissões](../backend/test/permissions.e2e-spec.ts) exercitam as
 O cadastro admite homônimos e contatos compartilhados. A venda pode ficar sem identificação ou referenciar um cliente ativo da mesma empresa. A chave de idempotência considera esse vínculo. Desativar o cliente mantém o histórico e permite cancelar vendas anteriores. O [contrato de Clientes](especificacoes/06-clientes.md) detalha o resumo de compras concluídas.
 
 O helper `withActor` permite verificar o acesso a campos individuais usando as mesmas permissões do token e da conta consultada na transação. Somente proprietários e gerentes podem acessar o cadastro, ver o vínculo ou filtrar por cliente. A venda não copia nome, dados de contato ou anotações do cadastro. Consulte as [políticas e restrições de Clientes](banco-de-dados/07-rls-clientes.md).
+
+## 10.9. Serviços e agenda
+
+O [catálogo e a agenda](especificacoes/07-servicos-e-agenda.md) usam os mesmos perfis de gestão de Clientes para reservar, remarcar ou encerrar atendimentos. Todos os membros ativos podem consultar o catálogo. A lista de profissionais inclui apenas o nome e o identificador de usuários ativos da empresa.
+
+Uma reserva guarda os termos do serviço. Remarcar exige a versão atual e mantém os termos. Duas [restrições de exclusão no PostgreSQL](banco-de-dados/08-rls-servicos-agenda.md) impedem que um cliente ou um profissional ocupe horários sobrepostos. A conclusão registra cada material e sua baixa na mesma transação. Cobranças futuras devem referenciar o atendimento e reutilizar essas baixas.
 
 ---
 
@@ -265,7 +271,7 @@ Comando comparado: productId (UUID normalizado), type, quantity e note com trim/
 
 Ledger possui apenas SELECT/INSERT para runtime e duas policies correspondentes, sem FORCE/PUBLIC/bypass. FK composta garante o tenant de Product. A conexão do proprietário fica restrita a migrations e à preparação e limpeza de dados temporários de testes. `createdByUserId` registra JWT/sub, sem FK para users para preservar a autoria histórica e não alterar o fluxo de usuários/login. A imutabilidade declarada é para runtime; o owner permanece privilegiado.
 
-Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. A criação manual rejeita `SALE` e `SALE_RETURN`. Produto inativo continua passível de correção de estoque: isActive não é usado como regra adicional de bloqueio neste escopo. Isso não habilita venda de produto inativo.
+Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. A criação manual rejeita `SALE`, `SALE_RETURN` e `SERVICE_USAGE`. Produto inativo continua passível de correção de estoque: isActive não é usado como regra adicional de bloqueio neste escopo. Isso não habilita venda de produto inativo.
 
 [Contrato e testes de movimentações manuais](especificacoes/03-movimentacoes-de-estoque.md).
 

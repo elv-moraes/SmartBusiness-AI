@@ -136,11 +136,12 @@ Segurança:
 - ✅ RLS de `stock_movements`, ledger com apenas SELECT/INSERT para runtime
 - ✅ RLS de `users` e `companies` com testes reais de PostgreSQL e HTTP
 - ✅ RLS de Vendas e Clientes com vínculo opcional restrito à própria empresa
+- ✅ [RLS de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) e restrições contra sobreposição de horários
 - ✅ Login antes da identificação da empresa por função restrita ao e-mail de uma conta ativa
 
 Integridade e concorrência:
 
-- ✅ Controle de versão em Produtos e Clientes com atualização atômica e conflito 409
+- ✅ Controle de versão em Produtos, Clientes, Serviços e Agenda com atualização atômica e conflito 409
 - ✅ Transações e atualizações atômicas para estoque, vendas de produtos e devoluções no cancelamento
 - ✅ Idempotência por empresa e operação nas movimentações manuais, vendas e cancelamentos
 - ✅ Histórico imutável de movimentações manuais de estoque
@@ -182,21 +183,21 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 # Fase 4 — Relacionamentos Comerciais
 
-## 10. Clientes 🚧
+## 10. Clientes ✅
 
 - ✅ [Cadastro de clientes](especificacoes/06-clientes.md), contatos, anotações e edição com controle de versão
 - ✅ Desativação e reativação com preservação do histórico
 - ✅ Histórico de compras por cliente com filtro de situação, produto e período
 - ✅ Total, frequência média e dias desde a última compra concluída
-- ⏳ Histórico de atendimentos após a implementação de serviços e agenda
+- ✅ Histórico de atendimentos por cliente, período e situação
 
-## 10.1. Serviços e agenda ⏳
+## 10.1. Serviços e agenda ✅
 
-- Cadastro de serviços com preço e duração
-- Agenda por cliente, profissional e horário
-- Conclusão e cancelamento de atendimentos
-- Registro dos materiais efetivamente utilizados e vínculo com as movimentações de estoque
-- Identificação do atendimento de origem para a cobrança na fase 5 e a conciliação na fase 6
+- ✅ [Catálogo de serviços](especificacoes/07-servicos-e-agenda.md) com preço, duração, versão e desativação
+- ✅ Reservas e remarcações por cliente, profissional e horário, com prevenção de sobreposição
+- ✅ Conclusão e cancelamento com proteção contra reenvios
+- ✅ Baixa dos materiais utilizados na conclusão e vínculo com as movimentações de estoque
+- ✅ Identificadores de atendimento e das baixas disponíveis para futura cobrança e conciliação
 
 ## 11. Fornecedores ⏳
 
@@ -405,6 +406,6 @@ A API já indica os produtos com estoque baixo ou esgotado. A pendência de aler
 
 > **Fase 4 — Relacionamentos comerciais**
 
-Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md) e a [tabela de Clientes](banco-de-dados/07-rls-clientes.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
+Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md), a [tabela de Clientes](banco-de-dados/07-rls-clientes.md) e as [duas tabelas de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
 
-A venda direta de produtos da Fase 5 foi antecipada e agora aceita um cliente da mesma empresa. O próximo passo da Fase 4 é o cadastro de serviços e a agenda. Fornecedores, consumo em atendimentos, pagamentos e integração com o financeiro permanecem pendentes.
+A venda direta de produtos da Fase 5 foi antecipada e agora aceita um cliente da mesma empresa. O próximo passo da Fase 4 é o cadastro de fornecedores. A cobrança de serviços, os pagamentos e a conciliação financeira permanecem pendentes.
