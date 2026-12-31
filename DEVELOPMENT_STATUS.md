@@ -6,9 +6,18 @@ Atualizado em 31/12/2026 na branch `feat/services-appointments` de `elv-moraes/S
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
 
-## Checkpoint de permissões sobre materiais
+## Último checkpoint
 
-Os commits `7ccff28`, `2733229` e `08da481` corrigiram respectivamente o acesso ao histórico, os horários e a resposta de conflito. Este checkpoint modifica `backend/src/stock-movements/stock-movements.controller.ts`, `backend/test/appointments.e2e-spec.ts`, `docs/especificacoes/03-movimentacoes-de-estoque.md` e `DEVELOPMENT_STATUS.md`. Obter o identificador atual com `git log -1 --oneline`.
+A revisão técnica foi concluída em `09bee6b`, último commit de código e testes. Este checkpoint atualiza somente `DEVELOPMENT_STATUS.md` com as evidências finais. A descrição do PR foi atualizada. Ao retomar, conferir `git log -1 --oneline` e o HEAD remoto para identificar o commit deste registro.
+
+A revisão acrescentou uma migration e modificou outros 12 arquivos, incluindo este registro. A [comparação com o início da revisão](https://github.com/elv-moraes/SmartBusiness-AI/compare/14cec5d...09bee6b) mostra as mudanças de código. O [diff completo do PR](https://github.com/elv-moraes/SmartBusiness-AI/pull/12/files) abrange 23 arquivos novos e 23 alterados em relação à base.
+
+| Commit | Arquivos além de `DEVELOPMENT_STATUS.md` |
+| --- | --- |
+| [`7ccff28`](https://github.com/elv-moraes/SmartBusiness-AI/commit/7ccff2809ed133b4e4c662acf3a06959adafb936) | Nova migration `20261231150200_restrict_migration_history/migration.sql`, `backend/test/tenant-rls.e2e-spec.ts` e `docs/banco-de-dados/08-rls-servicos-agenda.md` |
+| [`2733229`](https://github.com/elv-moraes/SmartBusiness-AI/commit/2733229e7a774e3a1a6fc2b3e00ec2ad4e36f9f9) | `backend/src/prisma/prisma.service.ts`, `prisma.service.spec.ts`, `backend/test/appointments.e2e-spec.ts`, `docs/03-decisoes-de-arquitetura.md` e o guia do banco |
+| [`08da481`](https://github.com/elv-moraes/SmartBusiness-AI/commit/08da481353d8852046b1c097b49db47c68cdc4b1) | `appointment-slot.ts`, `appointments.service.ts` e `appointments.service.spec.ts` em `backend/src/appointments`, a suíte E2E da agenda e o guia do banco |
+| [`09bee6b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/09bee6ba2dc23db82571e557658f8e0eb2965b71) | `backend/src/stock-movements/stock-movements.controller.ts`, a suíte E2E da agenda e `docs/especificacoes/03-movimentacoes-de-estoque.md` |
 
 ### Histórico de migrations
 
@@ -30,12 +39,27 @@ Se uma transação independente confirmasse a ocupação após a consulta de dis
 
 As consultas de lista e detalhe do estoque já filtravam `appointmentId` pelo perfil atual, mas não instruíam os clientes a descartar a resposta. Ambas agora usam `Cache-Control: private, no-store`. O teste confere a igualdade entre lista e detalhe e a remoção do vínculo com o mesmo token após a mudança de `MANAGER` para `EMPLOYEE`. O acesso à agenda passa a retornar 403.
 
-## Testes na revisão
+## Validação final em ambiente isolado
 
-- Antes da mudança de permissões, a suíte da agenda passou com 22 testes. Em instalação com privilégios padrão amplos, os dois testes do histórico falharam. Após `prisma migrate deploy`, `prisma migrate status` indicou 16 migrations e `npm run test:e2e -- --runInBand tenant-rls` passou com 11 testes em cada um dos dois cenários. `prisma migrate dev` no banco isolado confirmou a reprodução sem mudança de schema.
-- Após o ajuste de horários, `npm test -- --runInBand prisma.service.spec.ts` passou com 6 testes e `npm run test:e2e -- --runInBand appointments` com 24. Os quatro testes selecionados de horários e filtros também passaram com Node em UTC e banco em `Asia/Kathmandu`. O ESLint dos arquivos alterados passou sem avisos.
-- No teste de conflito confirmado após a consulta, a reserva e a remarcação retornaram 500 antes do ajuste e 409 depois. `npm test -- --runInBand appointments.service.spec` passou com 25 testes. `npm run test:e2e -- --runInBand appointments --randomize --seed=312612 --showSeed` passou com 26 testes. ESLint com zero avisos e `tsc --noEmit --incremental false` passaram.
-- A regressão do vínculo falhou por ausência do cabeçalho antes do ajuste. Depois, `npm run test:e2e -- --runInBand 'appointments|stock-movements|permissions'` passou com 73 testes. O teste específico passou também com comparação integral dos registros. ESLint sem avisos. `prisma migrate deploy` em banco novo aplicou as 16 migrations e a suíte de isolamento passou com 11 testes. O cenário de atualização foi preparado com 13 migrations da base `main`.
+Node.js 24.24.0, npm 11.21.3, PostgreSQL 18.4 e `btree_gist` 1.8. A revisão acrescentou sete testes aos 625 da versão original. **Passaram 632 testes distintos**. As repetições ficam fora da contagem. A consulta ao GitHub para `09bee6b` não mostrou execuções de Actions de push ou pull request.
+
+| Comandos e cenários | Resultados |
+| --- | --- |
+| `npm ls --depth=0`, `prisma format`, `prisma validate` e `prisma generate` | Aprovados, sem mudanças no schema |
+| `prisma migrate deploy`, `prisma migrate status`, `prisma migrate dev` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | Instalação limpa e atualização local de 13 para 16 migrations aprovadas. Nenhuma diferença estrutural nos cinco bancos |
+| `prettier --check` nos 30 arquivos TypeScript do PR, `eslint "{src,apps,libs,test}/**/*.ts" --max-warnings=0` e `npm run lint -- --max-warnings=0` | Aprovados sem avisos do ESLint. SHA-256 do cliente gerado preservado |
+| `tsc --noEmit --incremental false` e `npm run build` | Aprovados |
+| `npm test -- --runInBand` | 453 testes em 35 suítes |
+| `npm run test:e2e -- --runInBand` | 179 testes em 10 suítes, no banco novo e também no banco atualizado |
+| Repetições com `--randomize` e `--showSeed` | 453 unitários com semente 3112026 e 179 E2E com semente 31122026 aprovados |
+| `npm run test:e2e -- --maxWorkers=2` | 179 aprovados |
+| Banco com isolamento padrão `REPEATABLE READ` | 50 testes de agenda, clientes e permissões e 6 de vendas aprovados. As operações mantêm os níveis definidos em `withActor` |
+| `npm run test:cov` restrito a `services` e `appointments` | 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações (87,42%) |
+| `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs`, revisão de arquivos e documentação | Sem erros de Git ou padrões de credenciais reais identificados. Links relativos e exemplos JSON verificados |
+
+Os cinco bancos de teste passaram na conferência de 16 checksums, propriedade e RLS das 11 tabelas, seis políticas de Serviços e Agenda, duas restrições de exclusão, privilégios por coluna e acesso negado ao histórico do Prisma. Nenhuma empresa temporária ou registro de teste permaneceu. Foram usados os fusos UTC, Fortaleza e Katmandu.
+
+No ensaio de atualização, a versão de `main` criou os dados sintéticos. Após a atualização, os logins das duas empresas funcionaram. A consulta do cliente, os indicadores, o comprovante, o reenvio e o cancelamento da venda e a reposição do estoque foram conferidos. Um atendimento com 100 materiais e reenvio simultâneo em ordem inversa produziu exatamente 100 baixas. A primeira comparação do ensaio usou a resposta de cadastro em vez do detalhe com indicadores. O ensaio completo foi repetido em outro banco, comparando o mesmo endpoint antes e depois.
 
 ## Riscos e pendências
 
@@ -45,7 +69,7 @@ As consultas de lista e detalhe do estoque já filtravam `appointmentId` pelo pe
 
 ## Próxima ação exata
 
-Conferir o HEAD da branch, rodar a matriz completa do backend e concluir a atualização em PostgreSQL isolado com dados sintéticos da `main`. Conferir o diff e o estado remoto, registrar as evidências, manter o PR em rascunho e aguardar autorização para merge e deploy.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. A revisão está concluída. Aguardar decisão sobre a integração do PR. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
