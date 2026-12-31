@@ -10,6 +10,8 @@ type Access = {
   roles: readonly UserRole[];
 } & ({ mode: 'read' } | { mode: 'write'; targetUserId?: string });
 
+type CanAccess = (permission: Pick<Access, 'roles'>) => boolean;
+
 async function requireActor(
   tx: PrismaTransactionClient,
   actor: JwtPayload,
@@ -35,9 +37,13 @@ async function requireActor(
   `;
   const member = rows.find((row) => row.id === sub.toLowerCase());
   if (!member) throw new UnauthorizedException('Sessão inválida.');
-  if (!access.roles.includes(role) || !access.roles.includes(member.role)) {
+  // Field-level access uses the same signed and live roles as the operation.
+  const can: CanAccess = ({ roles }) =>
+    roles.includes(role) && roles.includes(member.role);
+  if (!can(access)) {
     throw new ForbiddenException('Operação não permitida.');
   }
+  return can;
 }
 
 // Check the signed identity and current membership in the same transaction
@@ -46,7 +52,11 @@ export function withActor<T>(
   prisma: PrismaService,
   actor: JwtPayload,
   access: Access,
-  run: (tx: PrismaTransactionClient, companyId: string) => Promise<T>,
+  run: (
+    tx: PrismaTransactionClient,
+    companyId: string,
+    can: CanAccess,
+  ) => Promise<T>,
 ): Promise<T> {
   const { companyId } = actor;
   const writing = access.mode === 'write';
@@ -59,8 +69,8 @@ export function withActor<T>(
         await requireActor(tx, actor, { mode: 'read', roles: access.roles });
       }
       // Always recheck under the write locks, including after a lock wait.
-      await requireActor(tx, actor, access);
-      return run(tx, companyId);
+      const can = await requireActor(tx, actor, access);
+      return run(tx, companyId, can);
     },
     {
       // Writers must observe commits made while waiting on a lock.

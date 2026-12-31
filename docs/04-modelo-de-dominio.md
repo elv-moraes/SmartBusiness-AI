@@ -1,6 +1,6 @@
 # Modelo de domínio do Business AI
 
-Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. Clientes, agenda e financeiro ainda estão em planejamento.
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. O [cadastro de clientes](especificacoes/06-clientes.md) já reúne o histórico de compras. Agenda e financeiro ainda estão em planejamento.
 
 ## Empresa e usuário
 
@@ -8,7 +8,7 @@ A empresa delimita os dados que cada pessoa pode consultar ou modificar. O usuá
 
 ## Cliente e fornecedor
 
-O cliente pode comprar produtos, contratar serviços ou fazer ambos. Seu histórico reúne compras, atendimentos e pagamentos. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
+Cada cliente pertence a uma empresa. Uma venda pode identificar um cliente da mesma empresa ou ficar sem identificação. O histórico preserva cancelamentos e o resumo inclui somente compras concluídas. No futuro, o histórico também reunirá atendimentos e pagamentos. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
 
 ## Categoria, produto e movimentação
 

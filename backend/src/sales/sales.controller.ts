@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseUUIDPipe,
@@ -26,6 +27,7 @@ export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
   @Post()
+  @Header('Cache-Control', 'private, no-store')
   @Roles(...manageAccess.roles)
   create(
     @Req() req: AuthenticatedRequest,
@@ -40,11 +42,13 @@ export class SalesController {
   }
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   findAll(@Req() req: AuthenticatedRequest, @Query() query: ListSalesDto) {
     return this.sales.findAll(req.user, query);
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
   findOne(
     @Req() req: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
@@ -53,6 +57,7 @@ export class SalesController {
   }
 
   @Post(':id/cancel')
+  @Header('Cache-Control', 'private, no-store')
   @Roles(...manageAccess.roles)
   cancel(
     @Req() req: AuthenticatedRequest,

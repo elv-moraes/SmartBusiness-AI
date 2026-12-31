@@ -39,7 +39,8 @@ model Company {
   products       Product[]
   stockMovements StockMovement[]
 
-  sales Sale[]
+  sales     Sale[]
+  customers Customer[]
 
   @@map("companies")
 }
@@ -130,9 +131,30 @@ model User {
   @@map("users")
 }
 
+model Customer {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  email     String?  @db.VarChar(254)
+  phone     String?  @db.VarChar(30)
+  notes     String?  @db.VarChar(1000)
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sales   Sale[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name, id])
+  @@map("customers")
+}
+
 model Sale {
   id              String   @id @default(uuid()) @db.Uuid
   companyId       String   @map("company_id") @db.Uuid
+  customerId      String?  @map("customer_id") @db.Uuid
   createdByUserId String   @map("created_by_user_id") @db.Uuid
   idempotencyKey  String   @map("idempotency_key") @db.VarChar(128)
   subtotal        Decimal  @db.Decimal(24, 2)
@@ -141,12 +163,14 @@ model Sale {
   createdAt       DateTime @default(now()) @map("created_at")
 
   company      Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer     Customer?         @relation(fields: [companyId, customerId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
   items        SaleItem[]
   cancellation SaleCancellation?
 
   @@unique([companyId, id])
   @@unique([companyId, idempotencyKey])
   @@index([companyId, createdAt, id])
+  @@index([companyId, customerId, createdAt, id])
   @@map("sales")
 }
 

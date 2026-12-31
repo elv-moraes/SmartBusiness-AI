@@ -90,6 +90,7 @@ describe('User and company RLS (local PostgreSQL)', () => {
       [
         'categories',
         'companies',
+        'customers',
         'products',
         'sale_cancellations',
         'sale_items',
