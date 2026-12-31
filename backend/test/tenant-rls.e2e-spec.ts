@@ -88,6 +88,7 @@ describe('User and company RLS (local PostgreSQL)', () => {
     `);
     expect(tables.rows).toEqual(
       [
+        'appointments',
         'categories',
         'companies',
         'customers',
@@ -95,6 +96,7 @@ describe('User and company RLS (local PostgreSQL)', () => {
         'sale_cancellations',
         'sale_items',
         'sales',
+        'services',
         'stock_movements',
         'users',
       ].map((relname) => ({

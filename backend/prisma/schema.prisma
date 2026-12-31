@@ -23,6 +23,13 @@ enum StockMovementType {
   RETURN
   SALE
   SALE_RETURN
+  SERVICE_USAGE
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
 }
 
 model Company {
@@ -39,8 +46,10 @@ model Company {
   products       Product[]
   stockMovements StockMovement[]
 
-  sales     Sale[]
-  customers Customer[]
+  sales        Sale[]
+  customers    Customer[]
+  services     Service[]
+  appointments Appointment[]
 
   @@map("companies")
 }
@@ -93,6 +102,7 @@ model StockMovement {
   companyId        String            @map("company_id") @db.Uuid
   productId        String            @map("product_id") @db.Uuid
   saleId           String?           @map("sale_id") @db.Uuid
+  appointmentId    String?           @map("appointment_id") @db.Uuid
   type             StockMovementType
   quantity         Int
   previousQuantity Int               @map("previous_quantity")
@@ -105,8 +115,10 @@ model StockMovement {
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   product Product @relation(fields: [companyId, productId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  saleItem SaleItem? @relation(fields: [companyId, saleId, productId], references: [companyId, saleId, productId], onDelete: Restrict, onUpdate: Restrict)
+  appointment Appointment? @relation(fields: [companyId, appointmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  saleItem    SaleItem?    @relation(fields: [companyId, saleId, productId], references: [companyId, saleId, productId], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([companyId, appointmentId, productId])
   @@unique([companyId, saleId, productId, type])
   @@unique([companyId, idempotencyKey])
   @@index([companyId, createdAt, id])
@@ -127,6 +139,9 @@ model User {
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
+  appointments Appointment[]
+
+  @@unique([companyId, id])
   @@index([companyId])
   @@map("users")
 }
@@ -143,8 +158,9 @@ model Customer {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sales   Sale[]
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sales        Sale[]
+  appointments Appointment[]
 
   @@unique([companyId, id])
   @@index([companyId, name, id])
@@ -205,4 +221,61 @@ model SaleCancellation {
   @@id([companyId, saleId])
   @@unique([companyId, idempotencyKey])
   @@map("sale_cancellations")
+}
+
+model Service {
+  id              String        @id @default(uuid()) @db.Uuid
+  companyId       String        @map("company_id") @db.Uuid
+  name            String        @db.VarChar(120)
+  price           Decimal       @db.Decimal(12, 2)
+  durationMinutes Int           @map("duration_minutes")
+  isActive        Boolean       @default(true) @map("is_active")
+  version         Int           @default(1)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  appointments    Appointment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+  @@map("services")
+}
+
+model Appointment {
+  id                 String            @id @default(uuid()) @db.Uuid
+  companyId          String            @map("company_id") @db.Uuid
+  customerId         String            @map("customer_id") @db.Uuid
+  professionalId     String            @map("professional_id") @db.Uuid
+  serviceId          String            @map("service_id") @db.Uuid
+  serviceName        String            @map("service_name") @db.VarChar(120)
+  price              Decimal           @db.Decimal(12, 2)
+  durationMinutes    Int               @map("duration_minutes")
+  originalStartsAt   DateTime          @map("original_starts_at") @db.Timestamptz(3)
+  startsAt           DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime          @map("ends_at") @db.Timestamptz(3)
+  status             AppointmentStatus @default(SCHEDULED)
+  version            Int               @default(1)
+  idempotencyKey     String            @map("idempotency_key") @db.VarChar(128)
+  createdByUserId    String            @map("created_by_user_id") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedByUserId    String            @map("updated_by_user_id") @db.Uuid
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closedAt           DateTime?         @map("closed_at") @db.Timestamptz(3)
+  closeKey           String?           @map("close_key") @db.VarChar(128)
+  cancellationReason String?           @map("cancellation_reason") @db.VarChar(500)
+
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer     Customer        @relation(fields: [companyId, customerId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  professional User            @relation(fields: [companyId, professionalId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  service      Service         @relation(fields: [companyId, serviceId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  movements    StockMovement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, idempotencyKey])
+  @@unique([companyId, closeKey])
+  @@index([companyId, startsAt, id])
+  @@index([companyId, customerId, startsAt, id])
+  @@index([companyId, professionalId, startsAt, id])
+  @@index([companyId, serviceId, startsAt, id])
+  @@map("appointments")
 }
