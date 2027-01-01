@@ -2,6 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Validação da main — instalação, qualidade e testes unitários em 01/01/2027
+
+O GitHub integrou o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) por squash na `main` em [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9), último commit de código integrado. A árvore é idêntica à do checkpoint preventivo `09da847`. O GitHub confirmou a assinatura e não registrou execuções de Actions na consulta após o merge. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Sem deploy.
+
+- Conferidos `git diff --check 2a817a3 main`, `git diff --exit-code 09da847 main` e `git fsck --no-dangling --no-reflogs`. Instalações limpas da árvore da main com Node.js 24.24.0 e npm 11.21.3. Aprovados `npm ci` (863 pacotes), `npm ci --omit=dev --ignore-scripts` (284 pacotes), `npm ls --all` e teste do Argon2 com senha sintética válida e inválida.
+- Aprovados `prisma format`, `validate` e `generate` (7.10.1), sem mudança de schema. `prettier --check` nos 32 arquivos TypeScript, ESLint sem correções e `npm run lint -- --max-warnings=0` passaram. Fontes, testes e os 19 arquivos do cliente gerado ficaram inalterados. `tsc --noEmit --incremental false` nos dois projetos, `npm run build` sem credenciais e `node --check dist/main.js` passaram.
+- `npm test -- --runInBand` e repetição com `--randomize --showSeed --seed=20270101` passaram com 453 testes em 35 suítes. `npm run test:cov` para Serviços e Agenda com toda a suíte unitária cobriu 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações. Somente os 95 testes desses módulos cobriram 242/255 linhas.
+- `npm audit --omit=dev` saiu com 0 e nenhum alerta. `npm audit` saiu com 1 por 11 alertas moderados, todos com `dev: true` no lockfile de Jest e Nest CLI. Acompanhar as correções das ferramentas em tarefa separada.
+
 ## Integração de Serviços e Agenda — 01/01/2027
 
 O responsável autorizou integrar o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e repetir as validações na `main`. O deploy continua fora do escopo. A página do PR identifica o resultado da integração. Os [checkpoints na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/services-appointments/DEVELOPMENT_STATUS.md) registram os resultados após o merge.
@@ -147,7 +156,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ler este arquivo e `AGENTS.md`, conferir o Git local e consultar o PR #12. Se já estiver integrado, conferir o SHA da `main` e os checkpoints da branch antes de repetir tarefas. Validar a árvore integrada em instalações limpas e PostgreSQL isolado, incluindo atualização de bases, testes, auditorias e inicialização local. Registrar os resultados na branch de desenvolvimento. Tratar os alertas de ferramentas de desenvolvimento e Fornecedores em trabalhos separados. Não realizar deploy.
+Consultar este registro, `AGENTS.md` e as referências do GitHub. Conferir os resultados E2E e de migrations em PostgreSQL 18.4 local, incluindo atualização de 13 para 16 migrations. Repetir os testes de inicialização, histórico de vendas e concorrência. Registrar as evidências na branch de desenvolvimento, sem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
