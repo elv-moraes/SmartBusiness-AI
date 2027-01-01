@@ -2,6 +2,13 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — API e edição concorrente — 01/01/2027
+
+Em `feat/suppliers` após `501819b`, o código deste checkpoint adiciona `suppliers.module.ts`, controller, service e os dois testes em `backend/src/suppliers`. Altera `src/app.module.ts` e `src/stock-alerts/stock-alerts.service.ts`, extrai `stock-alert-filter.ts` e atualiza este registro.
+
+- OWNER e MANAGER consultam, cadastram e editam no contexto de `withActor`. Contatos, versão e alterações de vínculos ficam na mesma transação. A listagem por produto apoia reposição. A consulta inversa usa o critério dos alertas existentes. Não há escrita no estoque.
+- `npm test -- --runInBand suppliers stock-alerts app.module.spec.ts` passou com 98 testes. O ESLint sinalizou quatro atribuições de tipo inseguro em asserções do Jest. Substituí os comparadores genéricos por verificações exatas da projeção. Testes, ESLint com zero avisos, TypeScript, build e `git diff --check` passaram. Falta confirmar as transações e os privilégios via HTTP.
+
 ## Fornecedores — contatos e validação de entradas — 01/01/2027
 
 Em `feat/suppliers`, após o último commit de código `a6d7157`, recuperei os quatro arquivos locais de validação. Conferi `git status -sb`, o histórico e as referências no GitHub, incluindo `26ce400` da agenda. O código deste checkpoint compartilha os DTOs de contato em `src/common/dto/contact.dto.ts` com `src/customers/dto/customer.dto.ts` e cria `src/suppliers/dto/supplier.dto.ts` e seu teste. Este registro também mudou.
@@ -198,7 +205,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Implementar módulo, controller e service de fornecedores. Usar o mesmo cliente transacional para revalidar o operador, editar com versão, incluir ou remover vínculos e tratar falhas sem alterações parciais.
+Executar testes E2E de Fornecedores no PostgreSQL isolado. Verificar reversão de lotes, disputas de edição, permissões com tokens antigos, alertas e integridade do estoque. Depois documentar e validar a entrega completa.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
