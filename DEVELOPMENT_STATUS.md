@@ -2,6 +2,13 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — contatos e validação de entradas — 01/01/2027
+
+Em `feat/suppliers`, após o último commit de código `a6d7157`, recuperei os quatro arquivos locais de validação. Conferi `git status -sb`, o histórico e as referências no GitHub, incluindo `26ce400` da agenda. O código deste checkpoint compartilha os DTOs de contato em `src/common/dto/contact.dto.ts` com `src/customers/dto/customer.dto.ts` e cria `src/suppliers/dto/supplier.dto.ts` e seu teste. Este registro também mudou.
+
+- `npm test -- --runInBand customer.dto.spec.ts supplier.dto.spec.ts` passou com 95 testes. A validação de fornecedores cobre dados opcionais, textos, paginação, versão, limites dos lotes e UUIDs repetidos com diferença de caixa.
+- `npm run test:e2e -- --runInBand customers.e2e-spec.ts suppliers-rls.e2e-spec.ts` passou com 29 testes em PostgreSQL temporário. ESLint nos DTOs, `tsc --noEmit --incremental false` e `git diff --check` passaram. A autorização e os vínculos ainda precisam de validação pelas rotas HTTP.
+
 ## Fornecedores — modelo e isolamento — 01/01/2027
 
 Em `feat/suppliers`, este commit é o primeiro de código após `0007bf6`. Altera `backend/prisma/schema.prisma`, acrescenta `20270101120000_add_suppliers/migration.sql` e `backend/test/suppliers-rls.e2e-spec.ts`, atualiza `test/tenant-rls.e2e-spec.ts`, `test/support/tenant-fixtures.ts` e este registro. As duas tabelas usam RLS com seis políticas, permissões por operação e coluna, vínculo único e duas referências compostas.
@@ -191,7 +198,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Confirmar o HEAD remoto, ler as orientações e implementar a validação dos contatos, a paginação e os comandos de vínculo com produtos. Manter os testes de Clientes ao compartilhar validações.
+Implementar módulo, controller e service de fornecedores. Usar o mesmo cliente transacional para revalidar o operador, editar com versão, incluir ou remover vínculos e tratar falhas sem alterações parciais.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
