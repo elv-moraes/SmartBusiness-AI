@@ -2,6 +2,16 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — entrega para revisão no Draft PR #13 — 01/01/2027
+
+O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) está aberto em rascunho de `feat/suppliers` para `main` em `22509d2`. O [diff da entrega](https://github.com/elv-moraes/SmartBusiness-AI/pull/13/files) tem 14 arquivos novos e 14 modificados. Código da API em `28c9358`, últimos testes em `2e0384d` e documentação em `7e376ad`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. Não houve merge nem deploy.
+
+**727 testes distintos aprovados**, 520 unitários e 207 E2E, com 95 novos. As repetições ficaram fora dessa soma. Os 207 E2E também passaram com `--maxWorkers=2` e com o banco em Katmandu, isolamento padrão `REPEATABLE READ` e processo em Fortaleza.
+
+- As quatro bases locais passaram na verificação dos 17 checksums, RLS e proprietário das 13 tabelas, seis políticas novas, privilégios e acesso negado ao histórico do Prisma (42501). Nenhum registro de teste permaneceu. O cluster descartável, as cópias e as credenciais temporárias foram removidos.
+- `npm run start:prod` em ambiente local, sem credenciais de migrations, passou na instalação completa e na reduzida com o build. Conferidos saúde da API, CORS, cabeçalhos, autenticação e consultas privadas. Nos dois casos um fornecedor recebeu lotes de 100 e 1 produtos. A segunda página trouxe o item 101. A retirada de 100 vínculos preservou o restante e avançou a versão para 3.
+- `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs` e comparação do backend com `2e0384d` passaram. Arquivos verificados sem indícios de credenciais expostas. Permanecem os 11 alertas moderados de ferramentas de desenvolvimento e o aviso de VM Modules. A entrega não emite pedidos de compra nem altera saldos.
+
 ## Fornecedores — contrato e regressão em instalação limpa — 01/01/2027
 
 Em `feat/suppliers`, último commit de backend `2e0384d`, API em `28c9358`. Criados os documentos [Fornecedores](docs/especificacoes/08-fornecedores.md) e [RLS de Fornecedores](docs/banco-de-dados/09-rls-fornecedores.md). Atualizados `AGENTS.md`, README, roadmap, decisões de arquitetura, modelo de domínio, jornada, referência do guia de RLS da agenda e este registro. A documentação posiciona a cobrança de serviços entre as próximas etapas e mantém o escopo atual restrito a cadastro e consulta.
@@ -220,7 +230,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Conferir a repetição em paralelo, o isolamento alternativo, as permissões, os checksums e a inicialização local. Confirmar o diff remoto e publicar o Draft PR na base main sem merge ou deploy.
+Ler `AGENTS.md` e este registro em `feat/suppliers`, conferir `git status -sb`, `git log -1`, referências remotas e o PR #13. A próxima ação prevista é a revisão técnica do rascunho, em especial autorização, isolamento e concorrência dos vínculos. Aguardar a orientação do responsável. Não fazer merge nem deploy sem autorização explícita.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
