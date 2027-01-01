@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseUUIDPipe,
@@ -41,6 +42,7 @@ export class StockMovementsController {
   }
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   findAll(
     @Req() request: AuthenticatedRequest,
     @Query() query: ListStockMovementsDto,
@@ -49,6 +51,7 @@ export class StockMovementsController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
   findOne(
     @Req() request: AuthenticatedRequest,
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,

@@ -1,3 +1,4 @@
+import { normalizedLines, sameLines } from '../common/product-lines';
 import {
   BadRequestException,
   ConflictException,
@@ -18,13 +19,7 @@ import type {
   CreateSaleDto,
   ListSalesDto,
 } from './dto/sale.dto';
-import {
-  cents,
-  type LockedProduct,
-  normalizedLines,
-  priceSale,
-  sameLines,
-} from './sale-pricing';
+import { cents, type LockedProduct, priceSale } from './sale-pricing';
 
 function details(companyId: string) {
   return {

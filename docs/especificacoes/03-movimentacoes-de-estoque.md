@@ -58,7 +58,7 @@ Filtros: productId UUID v4, type, startDate/endDate ISO 8601 com horário e time
 - 404: produto ou movimento ausente/estrangeiro.
 - 409: saldo insuficiente, capacidade INTEGER excedida ou chave usada com outro comando.
 
-As mensagens de domínio não expõem SQL/Prisma. Paginação por offset não congela o catálogo entre requisições. Queries de página/contagem compartilham transação e filtros por empresa; em READ COMMITTED, escritas concorrentes podem alterar a contagem entre statements.
+As mensagens de domínio não expõem SQL/Prisma. A leitura da página e a contagem usam os mesmos filtros de empresa e a mesma transação em `REPEATABLE READ`. Cada nova requisição de página pode refletir alterações posteriores.
 
 ## Validação
 
@@ -85,3 +85,7 @@ Também há testes de constraints, limite INTEGER, header ausente, campos forjad
 O histórico também inclui `SALE` e `SALE_RETURN`, com `saleId` vinculado ao item vendido. É possível consultar esses tipos com o filtro `type`. O POST manual continua aceitando apenas os cinco tipos da tabela e rejeita `saleId`. As [vendas de produtos](05-vendas.md) usam a mesma atualização condicional de saldo dentro da própria transação de venda.
 
 Uma devolução já registrada no cancelamento não deve ser lançada novamente como `RETURN`. Uma movimentação manual independente não identifica a venda de origem.
+
+## Consumo em atendimentos
+
+O filtro `type=SERVICE_USAGE` consulta as saídas geradas exclusivamente na [conclusão de um atendimento](07-servicos-e-agenda.md). A gestão também recebe o `appointmentId` nessas movimentações. Funcionários podem consultar a movimentação sem o vínculo com a agenda. As consultas de lista e detalhe usam `Cache-Control: private, no-store` e revalidam o perfil antes de exibir o vínculo, inclusive após uma mudança de cargo. O POST manual rejeita esse tipo e o campo `appointmentId`.

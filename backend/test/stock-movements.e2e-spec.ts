@@ -35,7 +35,7 @@ describe('Stock movements: PostgreSQL, API and concurrency', () => {
   let other: string;
   let manager: string;
   let employee: string;
-  let baseline: StockMovement;
+  let baseline: Awaited<ReturnType<StockMovementsService['create']>>;
   let fixtures: TenantFixtures | undefined;
 
   beforeAll(async () => {

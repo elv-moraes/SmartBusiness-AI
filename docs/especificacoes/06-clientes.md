@@ -83,4 +83,4 @@ Se um cliente fez três compras e a última ocorreu dez dias após a primeira, o
 | 404 | Cliente inexistente ou de outra empresa na consulta individual, edição ou criação de venda |
 | 409 | Versão desatualizada, nova venda para cliente inativo ou reenvio de venda com outro vínculo |
 
-Em caso de conflito de versão, recarregue o cadastro e confira as alterações antes de reenviar. O histórico de atendimentos, pagamentos e avisos automáticos de inatividade permanece para etapas futuras. Consulte também [isolamento de Clientes](../banco-de-dados/07-rls-clientes.md).
+Em caso de conflito de versão, recarregue o cadastro e confira as alterações antes de reenviar. Consulte o [histórico de atendimentos](07-servicos-e-agenda.md) em `GET /appointments?customerId=<uuid>`. Pagamentos e avisos automáticos de inatividade ficam para etapas futuras. Consulte também [isolamento de Clientes](../banco-de-dados/07-rls-clientes.md).

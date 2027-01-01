@@ -1,6 +1,6 @@
 # Venda direta de produtos
 
-Uma loja registra a venda de produtos do próprio catálogo e consulta a operação pelo identificador. O registro guarda o preço praticado no momento da venda. Serviços, consumo em atendimentos, pagamento, emissão fiscal e caixa ficam para etapas próprias. Uma venda concluída não comprova recebimento.
+Uma loja registra a venda de produtos do próprio catálogo e consulta a operação pelo identificador. O registro guarda o preço praticado no momento da venda. O [consumo em atendimentos](07-servicos-e-agenda.md) já tem baixa própria. A cobrança de serviços, os pagamentos, a emissão fiscal e o caixa ficam para etapas futuras. Uma venda concluída não comprova recebimento.
 
 ## Acesso
 

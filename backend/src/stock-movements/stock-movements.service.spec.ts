@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { StockMovementType } from '../generated/prisma/enums';
-import { PrismaService } from '../prisma/prisma.service';
+import {
+  PrismaService,
+  type PrismaTransactionClient,
+} from '../prisma/prisma.service';
 import { StockMovementsService } from './stock-movements.service';
 import { ListStockMovementsDto } from './dto/list-stock-movements.dto';
 
@@ -13,6 +16,7 @@ describe('StockMovementsService', () => {
   const tx = {
     $queryRaw: jest.fn(),
     stockMovement: {
+      createMany: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
       findMany: jest.fn(),
@@ -22,7 +26,7 @@ describe('StockMovementsService', () => {
   };
   const prisma = {
     withCompanyContext: jest.fn(),
-    stockMovement: { create: jest.fn() },
+    stockMovement: { createMany: jest.fn(), create: jest.fn() },
   };
   const dto = {
     productId: 'product',
@@ -95,7 +99,7 @@ describe('StockMovementsService', () => {
       ];
       expect(strings.join('?')).toContain('stock_quantity = stock_quantity +');
       expect(strings.join('?')).not.toContain('version');
-      expect(params).toEqual([-5, 'product', 'company', 5, 2147483647]);
+      expect(params).toEqual([-5, 'product', 'company', false, 5, 2147483647]);
       expect(tx.stockMovement.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           previousQuantity: 10,
@@ -220,6 +224,55 @@ describe('StockMovementsService', () => {
           endDate: '2026-01-01T00:00:00Z',
         }),
       ),
+    ).toThrow(BadRequestException);
+    expect(prisma.withCompanyContext).not.toHaveBeenCalled();
+  });
+
+  it('debits only active materials in sorted order and records the appointment reference', async () => {
+    tx.$queryRaw
+      .mockReset()
+      .mockResolvedValue({})
+      .mockResolvedValueOnce([{ newQuantity: 2 }])
+      .mockResolvedValueOnce([{ newQuantity: 5 }]);
+    await service.recordServiceUsage(
+      tx as unknown as PrismaTransactionClient,
+      'company',
+      'actor',
+      'visit',
+      [
+        { productId: 'b', quantity: 2 },
+        { productId: 'a', quantity: 1 },
+      ],
+    );
+    const params = tx.$queryRaw.mock.calls[0] as unknown[];
+    expect(params.slice(1)).toEqual([-1, 'a', 'company', true, 1, 2147483647]);
+    expect(tx.stockMovement.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          companyId: 'company',
+          appointmentId: 'visit',
+          type: 'SERVICE_USAGE',
+          createdByUserId: 'actor',
+          productId: 'a',
+          quantity: 1,
+          previousQuantity: 3,
+          newQuantity: 2,
+        }),
+        expect.objectContaining({
+          productId: 'b',
+          quantity: 2,
+          previousQuantity: 7,
+          newQuantity: 5,
+        }),
+      ],
+    });
+  });
+  it('disallows manual consumption linked to a service', () => {
+    expect(() =>
+      service.create(actor, 'key', {
+        ...dto,
+        type: StockMovementType.SERVICE_USAGE,
+      }),
     ).toThrow(BadRequestException);
     expect(prisma.withCompanyContext).not.toHaveBeenCalled();
   });

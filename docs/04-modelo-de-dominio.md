@@ -1,6 +1,6 @@
 # Modelo de domínio do Business AI
 
-Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. O [cadastro de clientes](especificacoes/06-clientes.md) já reúne o histórico de compras. Agenda e financeiro ainda estão em planejamento.
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. O [cadastro de clientes](especificacoes/06-clientes.md) já reúne o histórico de compras. A [agenda](especificacoes/07-servicos-e-agenda.md) organiza os atendimentos. O financeiro permanece em planejamento.
 
 ## Empresa e usuário
 
@@ -8,7 +8,7 @@ A empresa delimita os dados que cada pessoa pode consultar ou modificar. O usuá
 
 ## Cliente e fornecedor
 
-Cada cliente pertence a uma empresa. Uma venda pode identificar um cliente da mesma empresa ou ficar sem identificação. O histórico preserva cancelamentos e o resumo inclui somente compras concluídas. No futuro, o histórico também reunirá atendimentos e pagamentos. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
+Cada cliente pertence a uma empresa. Uma venda pode identificar um cliente da mesma empresa ou ficar sem identificação. O histórico preserva cancelamentos e o resumo inclui somente compras concluídas. A agenda permite consultar os atendimentos do cliente por intervalo e situação. O histórico de pagamentos permanece planejado. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
 
 ## Categoria, produto e movimentação
 
@@ -20,7 +20,7 @@ O saldo inicia em zero. Entradas, ajustes, perdas e devoluções geram movimenta
 
 O serviço define o trabalho oferecido, como um corte de cabelo ou um reparo. O atendimento registra quando o trabalho foi agendado, para quem, por qual profissional e em que situação se encontra.
 
-Agendar um horário não movimenta o estoque. Ao registrar o consumo de materiais, cada saída física precisa de uma movimentação vinculada à operação de origem. A mão de obra não possui saldo em estoque.
+A reserva preserva o preço, o nome e a duração acordados. O profissional é um usuário da mesma empresa. A conclusão registra uma movimentação `SERVICE_USAGE` para cada produto usado e mantém o vínculo com o atendimento. Apenas o consumo de materiais reduz o estoque. Reservas canceladas permanecem no histórico e liberam o horário.
 
 ## Venda e itens
 

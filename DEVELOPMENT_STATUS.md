@@ -1,0 +1,158 @@
+# Business AI — Estado do desenvolvimento
+
+Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+
+## Integração de Serviços e Agenda — 01/01/2027
+
+O responsável autorizou integrar o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e repetir as validações na `main`. O deploy continua fora do escopo. A página do PR identifica o resultado da integração. Os [checkpoints na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/services-appointments/DEVELOPMENT_STATUS.md) registram os resultados após o merge.
+
+Na conferência anterior ao merge, `git status --short --branch` e `git log -1` confirmaram a cópia limpa em `de3c700`, também no GitHub. A base `2a817a3` era ancestral da branch e `git diff --check main HEAD` passou. O GitHub indicou que o PR podia ser integrado sem conflitos. Última alteração do backend em `d20c6e4`. Apenas este arquivo foi atualizado nesta etapa.
+
+## Validação da branch antes da integração — 01/01/2027
+
+A última alteração do backend está em [`d20c6e4`](https://github.com/elv-moraes/SmartBusiness-AI/commit/d20c6e4820222e36d7281cd4ee621b3215843b00). Este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. A descrição do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi atualizada. Naquele momento, o PR estava em rascunho e a base era `2a817a3`.
+
+| Auditoria | Em `7850713` | Em `d20c6e4` |
+| --- | --- | --- |
+| `npm audit --omit=dev` | 13 alertas, 2 críticos | 0 alertas, saída 0 |
+| `npm audit` | 36 alertas, 3 críticos | 11 moderados, saída 1 |
+
+As contagens se sobrepõem. Os 11 alertas restantes estão na árvore de desenvolvimento do Jest e do Nest CLI. Todos os caminhos indicados pelo npm têm `dev: true` no lockfile. Reavaliar as versões compatíveis de `glob` e `minimatch` e os dois `overrides` do Prisma em atualização dedicada. O aviso experimental de VM Modules continua no Jest.
+
+### Evidências finais
+
+Foram alterados seis arquivos nesta retomada, sem novos arquivos rastreados. Confira os [seis commits do backend e seus registros](https://github.com/elv-moraes/SmartBusiness-AI/compare/7850713...d20c6e4). O PR completo tem 23 arquivos novos e 28 modificados em relação a `main`.
+
+- `npm ci` em cópia limpa instalou 863 pacotes com Node.js 24.24.0 e npm 11.21.3. `npm ls --all`, build sem credenciais, `node --check dist/main.js` e testes de inicialização local aprovados.
+- **632 testes distintos aprovados** (453 unitários e 179 E2E). Repetições aprovadas em ordem aleatória com sementes 20270101 e 12027, respectivamente. Os 179 E2E também passaram com `--maxWorkers=2`.
+- `npm run test:cov` com os 453 unitários e coleta restrita a `services` e `appointments` cobriu 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações (87,42%). A execução apenas dos 95 testes desses módulos cobriu 242/255 linhas.
+- No PostgreSQL 18.4 isolado, a instalação do zero e a atualização de 13 para 16 migrations passaram. O ensaio atual usou um banco vazio para a atualização. O ensaio anterior com histórico de vendas consta abaixo. Em `REPEATABLE READ` por padrão, banco no fuso de Katmandu e processo no de Fortaleza, passaram 81 testes de agenda, clientes, permissões e vendas. Nos três bancos, conferidos os checksums, a estrutura, o isolamento e a limpeza das tabelas.
+- ESLint sem avisos com e sem correção automática. A verificação do SHA-256 do cliente Prisma e a comparação dos diretórios `src` e `test` confirmaram que o lint não os alterou. TypeScript, Prettier, `git diff --check` e `git fsck` aprovados.
+
+## Histórico da manutenção do backend
+
+Retomada de `7850713`, confirmado no GitHub e no Git local. O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) continua em rascunho. A última mudança de código da API foi `09bee6b`. A revisão funcional já estava concluída. Esta etapa trata os alertas registrados naquela revisão em commits separados na mesma branch. Sem alteração de contratos, dados reais ou migrations. Sem merge nem deploy.
+
+### 1. Alertas críticos
+
+Arquivos deste checkpoint: `backend/package-lock.json` e `DEVELOPMENT_STATUS.md`. Em uma cópia isolada, `npm update --package-lock-only --ignore-scripts proxy-addr cross-spawn handlebars` alterou apenas essas três resoluções. A instalação limpa com `npm ci --ignore-scripts` e a comparação do lockfile confirmaram o resultado. As versões são `proxy-addr@2.0.8`, `cross-spawn@7.1.2` e `handlebars@4.7.10`. Nenhuma alteração no manifesto ou uso de `npm audit fix`.
+
+- `npm audit --omit=dev` caiu de 13 para 11 alertas (9 altos e 2 moderados). `npm audit` caiu de 36 para 33 (12 altos e 21 moderados). Ambos ainda retornaram código 1, sem alertas críticos. As contagens se sobrepõem.
+- `npm ls --depth=0`, `prisma validate`, `prisma generate`, `prisma migrate status` e `prisma migrate diff` aprovados. As 16 migrations foram aplicadas em PostgreSQL 18.4 local descartável com fuso de Fortaleza e dois papéis distintos. Nenhuma diferença estrutural.
+- `npm test -- --runInBand` passou com 453 testes e `npm run test:e2e -- --runInBand` com 179. ESLint sem correção automática e com zero avisos, `tsc --noEmit --incremental false`, `npm run build` e `git diff --check` aprovados.
+
+### 2. Dependências transitivas da API e das ferramentas
+
+Após `4388ae4`, atualizados `backend/package-lock.json` e este registro. O comando `npm update --package-lock-only --ignore-scripts body-parser qs semver fast-uri brace-expansion browserslist baseline-browser-mapping js-yaml terser` alterou 22 resoluções compatíveis, sem adicionar pacotes nem alterar o manifesto. Conferidos os registros de origem e integridade. A instalação local preservou o lockfile.
+
+- `npm audit --omit=dev` retornou 7 alertas altos. `npm audit` retornou os mesmos 7 e 17 moderados. Ambos terminaram com código 1. As dependências em análise são as de NestJS, Prisma e ferramentas de desenvolvimento.
+- Repetidos `npm ls`, validação e geração do Prisma, status das 16 migrations, diff estrutural, testes em série (453 unitários e 179 E2E), ESLint sem avisos, TypeScript, build e `git diff --check`. Todos passaram no estado deste checkpoint.
+
+### 3. Atualização de HTTP no NestJS
+
+Após `f19861a`, atualizados `backend/package-lock.json` e este registro. `npm update --package-lock-only --ignore-scripts @nestjs/platform-express @nestjs/common @nestjs/core @nestjs/testing` alinhou os quatro pacotes em 11.2.16. O adaptador agora usa `multer@2.5.0`. Os intervalos do manifesto foram mantidos.
+
+- O npm reportou 5 alertas altos sem dependências de desenvolvimento, todos na árvore do Prisma. No conjunto completo, 5 altos e 17 moderados. Ambos os comandos de auditoria saíram com código 1.
+- `npm ls`, Prisma (validate, generate, migrate status e diff), ESLint, TypeScript, build e `git diff --check` aprovados. `npm test` e `npm run test:e2e` em série passaram com 453 e 179 testes. Conferidos os 16 checksums, RLS nas 11 tabelas, 6 políticas e 2 restrições de exclusão da agenda, acesso negado ao histórico e limpeza das empresas de teste.
+
+### 4. Patch do Prisma e auditoria sem dependências de desenvolvimento
+
+Após `8889ecc`, atualizados `backend/package.json`, `backend/package-lock.json` e este registro. O cliente, o adaptador PostgreSQL e o CLI passaram juntos para 7.10.1. As duas permissões de scripts do Prisma foram ajustadas para a versão instalada. O patch atualizou `deepmerge-ts`, mas sozinho ainda resultava em quatro alertas altos.
+
+Dois ajustes transitórios em `overrides` limitam a substituição a `effect@3.22.6` para `@prisma/config@7.10.1` e `mysql2@3.25.0` para a dependência 3.24.4 do Prisma. O backend usa PostgreSQL. A compatibilidade do conector MySQL não foi testada. Na próxima atualização do Prisma, testar a remoção das duas regras e repetir a auditoria. Não houve troca de versão principal do Prisma.
+
+- `npm ci`, `npm ci --omit=dev` e `npm ls --all` aprovados em instalações isoladas. O teste com Argon2 aceitou a senha sintética correta e rejeitou uma diferente. `npm audit --omit=dev` terminou com código 0 e nenhum alerta. `npm audit` ainda retornou 1 por 17 alertas moderados em ferramentas de desenvolvimento.
+- `prisma format`, `validate`, `generate`, `migrate deploy` e `migrate dev` em banco novo sem novas alterações. `migrate status` e `migrate diff` aprovados nele e no banco preparado com 7.10.0. Conferidos os checksums das 16 migrations, RLS, privilégios e limpeza das fixtures. A consulta inicial em processo separado não alcançou a instância temporária. A repetição com o banco iniciado no mesmo ambiente passou.
+- Testes em série aprovados no banco novo (453 unitários e 179 E2E), assim como ESLint, TypeScript, build e `git diff --check`.
+
+### 5. Verificação de permissões nos testes e dependências de lint
+
+Após `accaa47`, `npm update --package-lock-only --ignore-scripts typescript-eslint` resolveu a versão 8.79.0 no `backend/package-lock.json`. O lint em instalação limpa identificou dois usos de métodos sem o objeto de origem. Nos testes `backend/src/categories/categories.controller.spec.ts` e `backend/src/products/products.controller.spec.ts`, a consulta usa `Reflect.get` para recuperar o método cujos metadados são lidos. Mantidas as asserções de permissões e todas as regras de lint. Este registro também foi atualizado.
+
+- `npm ci` em cópia isolada, os 17 testes dos dois controllers, Prettier, ESLint com zero avisos e `git diff --check` passaram. Na branch, repetidos `npm ls`, Prisma (validate, generate, migrate status e diff), Jest em série (453 unitários e 179 E2E), TypeScript, build e conferência do banco com sucesso.
+- `npm audit --omit=dev` sem alertas. `npm audit` retornou 1 com 11 alertas moderados na árvore de desenvolvimento de Jest e Nest CLI (`glob` e `minimatch`). O ensaio com Jest 30.5.2 aumentou a contagem de moderados e foi descartado. O Nest CLI 11.0.24 requer `glob@13.0.6`. Não foram impostas versões principais incompatíveis a essas ferramentas.
+- Em uma cópia limpa, o build incluiu `prisma.config.ts` e emitiu `dist/src/main.js`. `npm run start:prod` terminou com `MODULE_NOT_FOUND` ao buscar `dist/main`. O próximo checkpoint trata esse problema.
+
+### 6. Inicialização do backend compilado
+
+Após `ac7dccd`, `backend/tsconfig.build.json` passou a compilar apenas o código de `src`. O TypeScript continua verificando a configuração da CLI na checagem geral. Em `backend/package.json`, o novo `postbuild` executa `node --check dist/main.js`. Esse comando reproduziu a falha na saída antiga e passou após a alteração. A entrada de `start:prod` permanece igual. Este registro foi atualizado no mesmo checkpoint.
+
+- `npm run build` produziu `dist/main.js`, sem os testes nem `prisma.config.js`. `npm run start:prod` foi executado apenas em ambiente local de testes, sem a variável de migrations, na árvore completa e também em cópia com `npm ci --omit=dev --ignore-scripts` mais o artefato compilado. As duas execuções retornaram 200 em `/health`, 401 nas três rotas privadas testadas e 400 para login com corpo vazio. CORS e o cabeçalho `nosniff` foram conferidos.
+- `npm ls --all`, TypeScript com os dois arquivos de configuração, ESLint sem avisos, Prettier nos 32 arquivos TypeScript do PR, 453 testes unitários e 179 E2E aprovados. Banco sem fixtures. Auditorias repetidas na árvore da branch com 0 alertas sem dependências de desenvolvimento e 11 moderados no total. `git diff --check` e `git fsck` sem erros.
+
+## Histórico da revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
+
+A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
+
+### Fechamento em 31/12/2026
+
+A revisão técnica foi concluída em `09bee6b`, último commit de código e testes. Este checkpoint atualiza somente `DEVELOPMENT_STATUS.md` com as evidências finais. A descrição do PR foi atualizada. Ao retomar, conferir `git log -1 --oneline` e o HEAD remoto para identificar o commit deste registro.
+
+A revisão acrescentou uma migration e modificou outros 12 arquivos, incluindo este registro. A [comparação com o início da revisão](https://github.com/elv-moraes/SmartBusiness-AI/compare/14cec5d...09bee6b) mostra as mudanças de código. O [diff completo do PR](https://github.com/elv-moraes/SmartBusiness-AI/pull/12/files) abrange 23 arquivos novos e 23 alterados em relação à base.
+
+| Commit | Arquivos além de `DEVELOPMENT_STATUS.md` |
+| --- | --- |
+| [`7ccff28`](https://github.com/elv-moraes/SmartBusiness-AI/commit/7ccff2809ed133b4e4c662acf3a06959adafb936) | Nova migration `20261231150200_restrict_migration_history/migration.sql`, `backend/test/tenant-rls.e2e-spec.ts` e `docs/banco-de-dados/08-rls-servicos-agenda.md` |
+| [`2733229`](https://github.com/elv-moraes/SmartBusiness-AI/commit/2733229e7a774e3a1a6fc2b3e00ec2ad4e36f9f9) | `backend/src/prisma/prisma.service.ts`, `prisma.service.spec.ts`, `backend/test/appointments.e2e-spec.ts`, `docs/03-decisoes-de-arquitetura.md` e o guia do banco |
+| [`08da481`](https://github.com/elv-moraes/SmartBusiness-AI/commit/08da481353d8852046b1c097b49db47c68cdc4b1) | `appointment-slot.ts`, `appointments.service.ts` e `appointments.service.spec.ts` em `backend/src/appointments`, a suíte E2E da agenda e o guia do banco |
+| [`09bee6b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/09bee6ba2dc23db82571e557658f8e0eb2965b71) | `backend/src/stock-movements/stock-movements.controller.ts`, a suíte E2E da agenda e `docs/especificacoes/03-movimentacoes-de-estoque.md` |
+
+### Histórico de migrations
+
+Em uma instalação limpa de PostgreSQL 18.4 com os privilégios padrão do projeto já configurados, a conta `smartbusiness_app` recebeu acesso a `public._prisma_migrations`. O teste de privilégios existente e o novo teste de leitura com empresa ativa reproduziram a falha antes da correção.
+
+A [migration de restrição de acesso](backend/prisma/migrations/20261231150200_restrict_migration_history/migration.sql) retira os privilégios de `PUBLIC` e `smartbusiness_app` somente nessa tabela, quando presente. A conta de migrations permanece responsável pelo histórico. As 15 migrations anteriores foram preservadas. A instalação está documentada em [Serviços e agenda no PostgreSQL](docs/banco-de-dados/08-rls-servicos-agenda.md).
+
+### Horários em conexões fora de UTC
+
+Em PostgreSQL com o fuso de Fortaleza, uma reserva às `11:00-03:00` era devolvida como `14:00Z`, mas a gravação ficava em `17:00Z`. Duas regressões falharam antes da mudança. A comparação SQL do início e do fim não correspondia aos instantes enviados e o servidor respondia 409 ao concluir um atendimento iniciado um minuto antes.
+
+O `PrismaService` agora define UTC somente dentro da transação, na mesma consulta parametrizada que associa a empresa. Uma segunda conexão verifica os instantes reais gravados. Dados preexistentes não foram convertidos. Antes de reaproveitar bases de teste gravadas pela versão anterior com fuso diferente de UTC, conferir os horários contratados.
+
+### Disputa de horários
+
+Se uma transação independente confirmasse a ocupação após a consulta de disponibilidade, a restrição do banco impedia a duplicação, mas a API respondia 500. O código agora reconhece apenas a violação de exclusão `23P01` do modelo `Appointment` na reserva e na remarcação. Ambos os casos retornam 409. A chave continua disponível após a recusa e uma remarcação recusada preserva a reserva anterior. Os testes usam duas conexões e aguardam o bloqueio real no PostgreSQL.
+
+### Vínculo do estoque com a agenda
+
+As consultas de lista e detalhe do estoque já filtravam `appointmentId` pelo perfil atual, mas não instruíam os clientes a descartar a resposta. Ambas agora usam `Cache-Control: private, no-store`. O teste confere a igualdade entre lista e detalhe e a remoção do vínculo com o mesmo token após a mudança de `MANAGER` para `EMPLOYEE`. O acesso à agenda passa a retornar 403.
+
+## Validação anterior em ambiente isolado (31/12/2026)
+
+Node.js 24.24.0, npm 11.21.3, PostgreSQL 18.4 e `btree_gist` 1.8. A revisão acrescentou sete testes aos 625 da versão original. **Passaram 632 testes distintos**. As repetições ficam fora da contagem. A consulta ao GitHub para `09bee6b` não mostrou execuções de Actions de push ou pull request.
+
+| Comandos e cenários | Resultados |
+| --- | --- |
+| `npm ls --depth=0`, `prisma format`, `prisma validate` e `prisma generate` | Aprovados, sem mudanças no schema |
+| `prisma migrate deploy`, `prisma migrate status`, `prisma migrate dev` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | Instalação limpa e atualização local de 13 para 16 migrations aprovadas. Nenhuma diferença estrutural nos cinco bancos |
+| `prettier --check` nos 30 arquivos TypeScript do PR, `eslint "{src,apps,libs,test}/**/*.ts" --max-warnings=0` e `npm run lint -- --max-warnings=0` | Aprovados sem avisos do ESLint. SHA-256 do cliente gerado preservado |
+| `tsc --noEmit --incremental false` e `npm run build` | Aprovados |
+| `npm test -- --runInBand` | 453 testes em 35 suítes |
+| `npm run test:e2e -- --runInBand` | 179 testes em 10 suítes, no banco novo e também no banco atualizado |
+| Repetições com `--randomize` e `--showSeed` | 453 unitários com semente 3112026 e 179 E2E com semente 31122026 aprovados |
+| `npm run test:e2e -- --maxWorkers=2` | 179 aprovados |
+| Banco com isolamento padrão `REPEATABLE READ` | 50 testes de agenda, clientes e permissões e 6 de vendas aprovados. As operações mantêm os níveis definidos em `withActor` |
+| `npm run test:cov` restrito a `services` e `appointments` | 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações (87,42%) |
+| `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs`, revisão de arquivos e documentação | Sem erros de Git ou padrões de credenciais reais identificados. Links relativos e exemplos JSON verificados |
+
+Os cinco bancos de teste passaram na conferência de 16 checksums, propriedade e RLS das 11 tabelas, seis políticas de Serviços e Agenda, duas restrições de exclusão, privilégios por coluna e acesso negado ao histórico do Prisma. Nenhuma empresa temporária ou registro de teste permaneceu. Foram usados os fusos UTC, Fortaleza e Katmandu.
+
+No ensaio de atualização, a versão de `main` criou os dados sintéticos. Após a atualização, os logins das duas empresas funcionaram. A consulta do cliente, os indicadores, o comprovante, o reenvio e o cancelamento da venda e a reposição do estoque foram conferidos. Um atendimento com 100 materiais e reenvio simultâneo em ordem inversa produziu exatamente 100 baixas. A primeira comparação do ensaio usou a resposta de cadastro em vez do detalhe com indicadores. O ensaio completo foi repetido em outro banco, comparando o mesmo endpoint antes e depois.
+
+## Riscos e pendências da revisão original (31/12/2026)
+
+- Na revisão, `npm audit --omit=dev` terminou com código 1 e 13 alertas, 2 críticos (`cross-spawn` e `proxy-addr`), 9 altos e 2 moderados. `npm audit` também retornou 1, com 36 no total, 3 críticos (incluindo `handlebars`), 12 altos e 21 moderados. Os totais se sobrepõem. `git diff main HEAD` confirmou que `backend/package.json` e `backend/package-lock.json` permanecem idênticos aos da base. Avaliar exposição e correções em tarefa dedicada antes de produção.
+- O banco e a base temporária do Prisma precisam oferecer `btree_gist`. Avaliar as permissões do provedor e o tempo de criação de índices e validação das restrições em bases grandes. O Jest emite o aviso experimental de VM Modules.
+- Pagamentos, cobrança de atendimentos e [Fornecedores](docs/02-roadmap-de-desenvolvimento.md) seguem fora desta entrega. A cobrança futura deverá reutilizar as baixas registradas.
+
+## Próxima ação exata
+
+Ler este arquivo e `AGENTS.md`, conferir o Git local e consultar o PR #12. Se já estiver integrado, conferir o SHA da `main` e os checkpoints da branch antes de repetir tarefas. Validar a árvore integrada em instalações limpas e PostgreSQL isolado, incluindo atualização de bases, testes, auditorias e inicialização local. Registrar os resultados na branch de desenvolvimento. Tratar os alertas de ferramentas de desenvolvimento e Fornecedores em trabalhos separados. Não realizar deploy.
+
+## Protocolo permanente obrigatório
+- Dividir tarefas em etapas pequenas e verificáveis.
+- Atualizar este arquivo a cada checkpoint com data, branch, último commit de código, arquivos alterados, concluídos, pendências, comandos, resultados, riscos e próxima ação.
+- Fazer commit e push frequentes na branch autorizada, respeitando AGENTS.md e a autorização explícita para operações Git; nunca incluir segredos.
+- Identificar testes não executados ou falhas; não declarar conclusão sem evidência.
+- Não depender de aviso de limite de uso. Ao retomar, consultar GitHub e ambiente local, se disponível, antes de continuar.
+- Nunca fazer merge, deploy, operações destrutivas ou migrations destrutivas sem autorização explícita.

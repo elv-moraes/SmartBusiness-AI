@@ -42,7 +42,7 @@ describe('PrismaService', () => {
     );
   });
 
-  it('uses a tagged, parameterized set_config call with transaction-local scope', async () => {
+  it('sets the parameterized tenant and UTC clock for this transaction only', async () => {
     await service.withCompanyContext(companyId, () =>
       Promise.resolve(undefined),
     );
@@ -51,8 +51,8 @@ describe('PrismaService', () => {
       TemplateStringsArray,
       string,
     ];
-    expect(Array.from(strings).join('?')).toBe(
-      "SELECT set_config('app.company_id', ?, true)",
+    expect(Array.from(strings).join('?').replace(/\s+/g, ' ').trim()).toBe(
+      "SELECT set_config('app.company_id', ?, true) AS tenant, set_config('TimeZone', 'UTC', true) AS timezone",
     );
     expect(parameterizedCompanyId).toBe(companyId);
   });

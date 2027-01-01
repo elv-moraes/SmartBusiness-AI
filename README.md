@@ -14,9 +14,11 @@ A [venda de produtos](docs/especificacoes/05-vendas.md) guarda os preços da ope
 
 O [cadastro de clientes](docs/especificacoes/06-clientes.md) reúne contatos, anotações e histórico de compras. Proprietários e gerentes podem consultar quanto cada cliente comprou e há quantos dias fez a última compra. A identificação do cliente é opcional na venda.
 
+A [agenda de serviços](docs/especificacoes/07-servicos-e-agenda.md) permite reservar, remarcar e encerrar atendimentos. A oficina registra as peças usadas ao concluir cada trabalho. Quem presta serviços sem materiais pode começar pelo catálogo de serviços e atender sem cadastrar produtos.
+
 ## O que está planejado
 
-- Fornecedores, serviços, agenda e histórico de atendimentos.
+- Fornecedores e apoio à reposição de estoque.
 - Vendas de serviços, pagamentos, despesas e contas a receber.
 - Painel de indicadores, relatórios, previsões e recomendações explicáveis.
 - Interface web em React, TypeScript, Vite e Tailwind CSS.

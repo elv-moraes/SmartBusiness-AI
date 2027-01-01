@@ -1,15 +1,10 @@
+import { normalizedLines, sameLines } from '../common/product-lines';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  cents,
-  money,
-  normalizedLines,
-  priceSale,
-  sameLines,
-} from './sale-pricing';
+import { cents, money, priceSale } from './sale-pricing';
 
 describe('Sale pricing', () => {
   const lines = [
