@@ -2,6 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Validação da main — PostgreSQL, E2E e inicialização em 01/01/2027
+
+A `main` permanece em `22509d2`. Após `b70cd99`, apenas `DEVELOPMENT_STATUS.md` mudou na branch `feat/services-appointments`. As validações foram executadas em uma cópia limpa desse commit da main com PostgreSQL 18.4 descartável, dois papéis distintos e `btree_gist` 1.8. Nenhum banco externo foi usado.
+
+- `prisma migrate deploy` apenas nos bancos temporários, instalação do zero e atualização de 13 para 16 migrations. `prisma migrate dev` confirmou sincronização no banco novo. `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram nas três bases finalizadas, sem diferenças.
+- `npm run test:e2e -- --runInBand` passou com 179 testes em 10 suítes tanto na instalação nova quanto na atualizada. Repetições aprovadas com `--randomize --showSeed --seed=12027` e `--maxWorkers=2`. Com banco em Katmandu e isolamento padrão `REPEATABLE READ`, processo em Fortaleza, passaram os 81 testes de agenda, clientes, permissões e vendas. Permanece o aviso de VM Modules do Jest.
+- As consultas de verificação confirmaram os 16 checksums, RLS e proprietário das 11 tabelas, seis políticas, duas restrições de exclusão, permissões por coluna, acesso negado ao histórico do Prisma (42501) e ausência de dados de teste nas três bases.
+- `npm run start:prod` local, sem credencial de migrations, passou nas instalações completa e restrita às dependências de produção com a saída do build. Conferidos `/health` (200), cabeçalhos, CORS, preflight (204), três rotas privadas (401) e login com corpo vazio (400). Sem deploy.
+
 ## Validação da main — instalação, qualidade e testes unitários em 01/01/2027
 
 O GitHub integrou o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) por squash na `main` em [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9), último commit de código integrado. A árvore é idêntica à do checkpoint preventivo `09da847`. O GitHub confirmou a assinatura e não registrou execuções de Actions na consulta após o merge. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Sem deploy.
@@ -156,7 +165,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Consultar este registro, `AGENTS.md` e as referências do GitHub. Conferir os resultados E2E e de migrations em PostgreSQL 18.4 local, incluindo atualização de 13 para 16 migrations. Repetir os testes de inicialização, histórico de vendas e concorrência. Registrar as evidências na branch de desenvolvimento, sem deploy.
+Ler os arquivos de orientação e conferir os SHAs no GitHub. Concluir o ensaio com histórico sintético de duas empresas na versão anterior, atualizar o banco isolado e conferir o reenvio simultâneo de uma conclusão com 100 materiais. Verificar os arquivos da integração e registrar o encerramento na branch de desenvolvimento.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
