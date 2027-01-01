@@ -2,6 +2,18 @@
 
 Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Último checkpoint — PR #12 integrado e validado em 01/01/2027
+
+O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi integrado por squash na `main`. O último commit de código é [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9). O [diff da integração](https://github.com/elv-moraes/SmartBusiness-AI/pull/12/files) tem 23 arquivos novos e 28 modificados. Os checkpoints posteriores ao merge modificam somente `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Não houve deploy.
+
+**632 testes distintos passaram na main**, sendo 453 unitários e 179 E2E. As repetições estão descritas nos checkpoints [`b70cd99`](https://github.com/elv-moraes/SmartBusiness-AI/commit/b70cd99a7a1cb09798f7f75f95c1a5222662abc1) e [`5818408`](https://github.com/elv-moraes/SmartBusiness-AI/commit/58184087a99f7809101de59de4f0082d455ffb9c). O GitHub não listou execuções de Actions ou verificações externas para o SHA integrado na conferência final.
+
+- No quarto banco descartável, o backend de `2a817a3` foi compilado com Prisma 7.10.0. Duas empresas de teste fizeram login. Uma venda de duas unidades reduziu o saldo de 10 para 8. Após `prisma migrate deploy` exclusivamente local, `migrate status` e `migrate diff` confirmaram 16 migrations e nenhuma diferença estrutural. Na `main`, ambos os logins funcionaram novamente. O detalhe do cliente, os indicadores e o comprovante coincidiram com os da versão anterior. A outra empresa recebeu 404. O reenvio preservou o saldo 8 e o cancelamento com devolução restaurou 10.
+- Duas requisições simultâneas de conclusão do mesmo atendimento, com chave idêntica e 100 materiais em ordem inversa, retornaram a mesma resposta e 100 baixas distintas. Cada saldo passou de 3 para 1. Nenhuma venda adicional foi criada. A empresa sem vínculo recebeu 404.
+- Conferidos os checksums, a estrutura, as permissões e a limpeza também no quarto banco. `npm ci --omit=dev` com scripts habilitados e `npm ls --omit=dev --all` passaram. A revisão dos 51 arquivos encontrou 72 links relativos válidos, 10 exemplos JSON válidos, três arquivos JSON válidos e nenhum padrão de credencial nas verificações executadas. `git diff --check` e `git fsck` passaram. O PostgreSQL de teste foi encerrado e as cópias, credenciais e bases transitórias foram removidas.
+
+Pendências conhecidas incluem 11 alertas moderados em ferramentas de desenvolvimento, aviso de VM Modules do Jest e necessidade de `btree_gist` no futuro ambiente de implantação. A auditoria das dependências de produção não encontrou alertas.
+
 ## Validação da main — PostgreSQL, E2E e inicialização em 01/01/2027
 
 A `main` permanece em `22509d2`. Após `b70cd99`, apenas `DEVELOPMENT_STATUS.md` mudou na branch `feat/services-appointments`. As validações foram executadas em uma cópia limpa desse commit da main com PostgreSQL 18.4 descartável, dois papéis distintos e `btree_gist` 1.8. Nenhum banco externo foi usado.
@@ -165,7 +177,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ler os arquivos de orientação e conferir os SHAs no GitHub. Concluir o ensaio com histórico sintético de duas empresas na versão anterior, atualizar o banco isolado e conferir o reenvio simultâneo de uma conclusão com 100 materiais. Verificar os arquivos da integração e registrar o encerramento na branch de desenvolvimento.
+Ao retomar, ler `AGENTS.md` e este registro, conferir `git status --short --branch`, `git log -1` e os SHAs remotos. A conferência do PR #12 terminou. A próxima entrega prevista no [roadmap](docs/02-roadmap-de-desenvolvimento.md) é Fornecedores. Partir da `main` atualizada em uma nova branch quando essa etapa for autorizada. Preservar o histórico destes checkpoints. Não iniciar deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
