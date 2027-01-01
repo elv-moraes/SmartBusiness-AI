@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — início da revisão do PR #13 — 01/01/2027
+
+A cópia local e a referência do GitHub de `feat/suppliers` coincidiam em `9d7d9dc`. O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) segue em rascunho com base em `22509d2`, sem comentários ou revisões pendentes de resposta. Último código da API em `28c9358` e testes em `2e0384d`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. O escopo autorizado é revisar e corrigir na mesma branch, sem merge nem deploy.
+
+- Lidos `AGENTS.md`, este registro e as alterações dos 28 arquivos. `git status -sb`, `git diff --check main HEAD` e `git fsck --no-dangling --no-reflogs` passaram. Conferidos filtros de empresa, projeções de contatos, `withActor`, chaves compostas e ordem das travas de produtos.
+- Em PostgreSQL 18.4 isolado com `btree_gist` 1.8, as 17 migrations foram aplicadas em duas bases descartáveis. `npm test -- --runInBand suppliers customer.dto stock-alerts` passou com 144 testes. `npm run test:e2e -- --runInBand suppliers customers tenant-rls` passou com 51. Os 28 E2E de fornecedores também passaram com fuso de Katmandu e isolamento padrão `REPEATABLE READ`.
+- Ao validar um lote de 101 itens com repetição, o DTO detectou tamanho excessivo e ainda percorreu o lote para verificar duplicatas. A validação de unicidade usa buscas repetidas na lista. Antecipar o limite antes desse trabalho e preservar o HTTP 400. A auditoria sem dependências de desenvolvimento saiu com 0. A completa saiu com 1 pelos 11 alertas moderados de Jest e Nest CLI já presentes.
+
 ## Fornecedores — entrega para revisão no Draft PR #13 — 01/01/2027
 
 O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) está aberto em rascunho de `feat/suppliers` para `main` em `22509d2`. O [diff da entrega](https://github.com/elv-moraes/SmartBusiness-AI/pull/13/files) tem 14 arquivos novos e 14 modificados. Código da API em `28c9358`, últimos testes em `2e0384d` e documentação em `7e376ad`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. Não houve merge nem deploy.
@@ -230,7 +238,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ler `AGENTS.md` e este registro em `feat/suppliers`, conferir `git status -sb`, `git log -1`, referências remotas e o PR #13. A próxima ação prevista é a revisão técnica do rascunho, em especial autorização, isolamento e concorrência dos vínculos. Aguardar a orientação do responsável. Não fazer merge nem deploy sem autorização explícita.
+Na branch `feat/suppliers`, testar os limites dos três campos de produtos, corrigir a validação de lotes excessivos e conferir revogação simultânea de permissões. Repetir a validação completa em instalação limpa, atualizar o PR #13 e manter o rascunho sem merge nem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
