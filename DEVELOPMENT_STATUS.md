@@ -1,12 +1,24 @@
 # Business AI — Estado do desenvolvimento
 
-Atualizado em 31/12/2026 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
+## Último checkpoint — manutenção das dependências do backend
+
+Retomada de `7850713`, confirmado no GitHub e no Git local. O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) continua em rascunho. A última mudança de código da API foi `09bee6b`. A revisão funcional já estava concluída. Esta etapa trata os alertas registrados naquela revisão em commits separados na mesma branch. Sem alteração de contratos, dados reais ou migrations. Sem merge nem deploy.
+
+### 1. Alertas críticos
+
+Arquivos deste checkpoint: `backend/package-lock.json` e `DEVELOPMENT_STATUS.md`. Em uma cópia isolada, `npm update --package-lock-only --ignore-scripts proxy-addr cross-spawn handlebars` alterou apenas essas três resoluções. A instalação limpa com `npm ci --ignore-scripts` e a comparação do lockfile confirmaram o resultado. As versões são `proxy-addr@2.0.8`, `cross-spawn@7.1.2` e `handlebars@4.7.10`. Nenhuma alteração no manifesto ou uso de `npm audit fix`.
+
+- `npm audit --omit=dev` caiu de 13 para 11 alertas (9 altos e 2 moderados). `npm audit` caiu de 36 para 33 (12 altos e 21 moderados). Ambos ainda retornaram código 1, sem alertas críticos. As contagens se sobrepõem.
+- `npm ls --depth=0`, `prisma validate`, `prisma generate`, `prisma migrate status` e `prisma migrate diff` aprovados. As 16 migrations foram aplicadas em PostgreSQL 18.4 local descartável com fuso de Fortaleza e dois papéis distintos. Nenhuma diferença estrutural.
+- `npm test -- --runInBand` passou com 453 testes e `npm run test:e2e -- --runInBand` com 179. ESLint sem correção automática e com zero avisos, `tsc --noEmit --incremental false`, `npm run build` e `git diff --check` aprovados.
+
+## Histórico da revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
 
-## Último checkpoint
+### Fechamento em 31/12/2026
 
 A revisão técnica foi concluída em `09bee6b`, último commit de código e testes. Este checkpoint atualiza somente `DEVELOPMENT_STATUS.md` com as evidências finais. A descrição do PR foi atualizada. Ao retomar, conferir `git log -1 --oneline` e o HEAD remoto para identificar o commit deste registro.
 
@@ -61,7 +73,7 @@ Os cinco bancos de teste passaram na conferência de 16 checksums, propriedade e
 
 No ensaio de atualização, a versão de `main` criou os dados sintéticos. Após a atualização, os logins das duas empresas funcionaram. A consulta do cliente, os indicadores, o comprovante, o reenvio e o cancelamento da venda e a reposição do estoque foram conferidos. Um atendimento com 100 materiais e reenvio simultâneo em ordem inversa produziu exatamente 100 baixas. A primeira comparação do ensaio usou a resposta de cadastro em vez do detalhe com indicadores. O ensaio completo foi repetido em outro banco, comparando o mesmo endpoint antes e depois.
 
-## Riscos e pendências
+## Riscos e pendências da revisão original (31/12/2026)
 
 - Na revisão, `npm audit --omit=dev` terminou com código 1 e 13 alertas, 2 críticos (`cross-spawn` e `proxy-addr`), 9 altos e 2 moderados. `npm audit` também retornou 1, com 36 no total, 3 críticos (incluindo `handlebars`), 12 altos e 21 moderados. Os totais se sobrepõem. `git diff main HEAD` confirmou que `backend/package.json` e `backend/package-lock.json` permanecem idênticos aos da base. Avaliar exposição e correções em tarefa dedicada antes de produção.
 - O banco e a base temporária do Prisma precisam oferecer `btree_gist`. Avaliar as permissões do provedor e o tempo de criação de índices e validação das restrições em bases grandes. O Jest emite o aviso experimental de VM Modules.
@@ -69,7 +81,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. A revisão está concluída. Aguardar decisão sobre a integração do PR. Merge e deploy exigem autorizações explícitas independentes.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Em seguida, testar as atualizações transitivas restantes dentro dos intervalos já aceitos, conferir o diff do lockfile e repetir auditorias e regressão. Avaliar NestJS e Prisma separadamente. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
