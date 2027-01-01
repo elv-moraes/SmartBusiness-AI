@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — modelo e isolamento — 01/01/2027
+
+Em `feat/suppliers`, este commit é o primeiro de código após `0007bf6`. Altera `backend/prisma/schema.prisma`, acrescenta `20270101120000_add_suppliers/migration.sql` e `backend/test/suppliers-rls.e2e-spec.ts`, atualiza `test/tenant-rls.e2e-spec.ts`, `test/support/tenant-fixtures.ts` e este registro. As duas tabelas usam RLS com seis políticas, permissões por operação e coluna, vínculo único e duas referências compostas.
+
+- A base `22509d2` passou no build, em 453 testes unitários e 179 E2E. Prisma 7.10.1 formatou e validou o modelo antes da criação da migration e gerou o cliente.
+- No PostgreSQL 18.4 isolado, `prisma migrate deploy` somente em bases temporárias, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram em três bancos. Instalação limpa e atualização de 16 para 17 migrations sem diferença estrutural. Conferidos os dados de um produto e sua entrada de cinco unidades antes e depois. `migrate dev` não encontrou alteração pendente.
+- `npm run test:e2e -- --runInBand suppliers-rls.e2e-spec.ts tenant-rls.e2e-spec.ts` passou com 28 testes. TypeScript, ESLint nos testes e `git diff --check` passaram. Falta validar a autorização e a atomicidade pela API.
+
 ## Fornecedores — escopo e retomada — 01/01/2027
 
 Branch `feat/suppliers` criada a partir da `main` em `22509d2`, último commit de código. O histórico abaixo inclui a validação posterior ao PR #12 recuperada de `26ce400`. A comparação por `git diff --stat` confirmou que somente este registro diferia da base. `git status -sb`, `git log -1` e as referências do GitHub coincidiram antes da edição. Apenas `DEVELOPMENT_STATUS.md` mudou neste checkpoint. Ainda não foram executados testes do módulo.
@@ -183,7 +191,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Conferir o HEAD, `AGENTS.md` e este registro. Modelar fornecedores e vínculos no Prisma, formatar e validar, criar a migration com RLS e conferir a instalação e a atualização em PostgreSQL isolado.
+Confirmar o HEAD remoto, ler as orientações e implementar a validação dos contatos, a paginação e os comandos de vínculo com produtos. Manter os testes de Clientes ao compartilhar validações.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

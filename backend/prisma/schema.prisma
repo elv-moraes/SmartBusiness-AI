@@ -48,6 +48,7 @@ model Company {
 
   sales        Sale[]
   customers    Customer[]
+  suppliers    Supplier[]
   services     Service[]
   appointments Appointment[]
 
@@ -85,10 +86,11 @@ model Product {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  category       Category        @relation(fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
-  stockMovements StockMovement[]
-  saleItems      SaleItem[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category         Category          @relation(fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  stockMovements   StockMovement[]
+  saleItems        SaleItem[]
+  supplierProducts SupplierProduct[]
 
   @@unique([companyId, id])
   @@unique([companyId, internalCode])
@@ -165,6 +167,40 @@ model Customer {
   @@unique([companyId, id])
   @@index([companyId, name, id])
   @@map("customers")
+}
+
+model Supplier {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  contactName String?  @map("contact_name") @db.VarChar(120)
+  email       String?  @db.VarChar(254)
+  phone       String?  @db.VarChar(30)
+  notes       String?  @db.VarChar(1000)
+  isActive    Boolean  @default(true) @map("is_active")
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplierProducts SupplierProduct[]
+
+  @@unique([companyId, id])
+  @@index([companyId, name, id])
+  @@map("suppliers")
+}
+
+model SupplierProduct {
+  companyId  String @map("company_id") @db.Uuid
+  supplierId String @map("supplier_id") @db.Uuid
+  productId  String @map("product_id") @db.Uuid
+
+  supplier Supplier @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  product  Product  @relation(fields: [companyId, productId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([companyId, supplierId, productId])
+  @@index([companyId, productId, supplierId])
+  @@map("supplier_products")
 }
 
 model Sale {

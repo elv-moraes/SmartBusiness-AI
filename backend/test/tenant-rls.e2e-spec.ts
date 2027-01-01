@@ -106,6 +106,8 @@ describe('User and company RLS (local PostgreSQL)', () => {
         'sales',
         'services',
         'stock_movements',
+        'supplier_products',
+        'suppliers',
         'users',
       ].map((relname) => ({
         relname,
