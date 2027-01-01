@@ -33,17 +33,26 @@ function ContactPerson() {
   );
 }
 
+const maxProductIds = 100;
+
+function isProductBatch(value: unknown): value is unknown[] {
+  return Array.isArray(value) && value.length <= maxProductIds;
+}
+
 function ProductIds(minimum: number) {
+  // ArrayMaxSize alone does not stop the other validators. Keep per-item
+  // validation and ArrayUnique's pairwise comparisons within the batch limit.
+  const validateIf = (_dto: unknown, value: unknown) => isProductBatch(value);
   return applyDecorators(
     ValidateIf(provided),
     IsArray(),
     ArrayMinSize(minimum),
-    ArrayMaxSize(100),
-    ArrayUnique(),
-    IsUUID('4', { each: true }),
+    ArrayMaxSize(maxProductIds),
+    ArrayUnique({ validateIf }),
+    IsUUID('4', { each: true, validateIf }),
     // Compare UUIDs as stored by PostgreSQL, including for uniqueness checks.
     Transform(({ value }: { value: unknown }) =>
-      Array.isArray(value)
+      isProductBatch(value)
         ? value.map((id: unknown) =>
             typeof id === 'string' ? id.toLowerCase() : id,
           )

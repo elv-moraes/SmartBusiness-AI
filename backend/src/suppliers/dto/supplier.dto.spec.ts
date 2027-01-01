@@ -92,6 +92,24 @@ describe('Supplier input', () => {
     );
   });
 
+  it.each(['productIds', 'addProductIds', 'removeProductIds'])(
+    'accepts 100 ids in %s and reports only the size error for oversized batches',
+    async (key) => {
+      const submit = (ids: string[]) =>
+        key === 'productIds'
+          ? create({ name: 'Loja', productIds: ids })
+          : edit({ version: 1, [key]: ids });
+      const ids = Array.from({ length: 100 }, () => randomUUID());
+      await expect(submit(ids)).resolves.toMatchObject({ [key]: ids });
+
+      const invalid = [...ids.slice(0, 98), ids[0], 'invalid'];
+      await expect(submit(invalid)).rejects.toThrow(BadRequestException);
+      await expect(submit([...invalid, id])).rejects.toMatchObject({
+        response: { message: [expect.stringContaining('100')] },
+      });
+    },
+  );
+
   it.each([
     { ids: null },
     { ids: id },

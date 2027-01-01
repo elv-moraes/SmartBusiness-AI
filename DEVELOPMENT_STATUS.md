@@ -2,6 +2,13 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — limite por lote no PR #13 — 01/01/2027
+
+Retomada em `feat/suppliers` no checkpoint `b234ead`, confirmado no GitHub. Lidos os dois arquivos de continuidade nesta branch e em `feat/services-appointments` (`26ce400`). A `main` continua em `22509d2`. Último código anterior em `28c9358`, testes em `2e0384d`. Recuperadas as duas alterações locais em `backend/src/suppliers/dto/supplier.dto.ts` e `supplier.dto.spec.ts`. Este registro também foi atualizado.
+
+- `productIds`, `addProductIds` e `removeProductIds` continuam aceitando até 100 UUIDs distintos por lista. Acima disso, a validação devolve HTTP 400 pelo tamanho e pula a normalização para minúsculas, a comparação de duplicatas e a validação individual de UUIDs. O teste de cada lista cobre 100 válidos, 100 com erro e 101 com erro.
+- `npm test -- --runInBand suppliers customer.dto stock-alerts` passou com 147 testes em 7 suítes. Prettier e ESLint sem avisos nos dois arquivos, `tsc --noEmit --incremental false`, `git diff --check main` e `git fsck --no-dangling --no-reflogs` passaram. Nesta retomada ainda faltam os testes HTTP, de concorrência e a validação geral. Sem merge nem deploy.
+
 ## Fornecedores — início da revisão do PR #13 — 01/01/2027
 
 A cópia local e a referência do GitHub de `feat/suppliers` coincidiam em `9d7d9dc`. O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) segue em rascunho com base em `22509d2`, sem comentários ou revisões pendentes de resposta. Último código da API em `28c9358` e testes em `2e0384d`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. O escopo autorizado é revisar e corrigir na mesma branch, sem merge nem deploy.
@@ -238,7 +245,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na branch `feat/suppliers`, testar os limites dos três campos de produtos, corrigir a validação de lotes excessivos e conferir revogação simultânea de permissões. Repetir a validação completa em instalação limpa, atualizar o PR #13 e manter o rascunho sem merge nem deploy.
+Em `feat/suppliers`, testar via HTTP os três lotes acima do limite e a revogação concorrente do acesso durante uma escrita. Repetir a validação geral e atualizar o PR #13 em rascunho, sem merge nem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
