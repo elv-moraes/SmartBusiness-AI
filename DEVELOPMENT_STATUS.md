@@ -1,6 +1,42 @@
 # Business AI — Estado do desenvolvimento
 
-Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+
+## Fornecedores — escopo e retomada — 01/01/2027
+
+Branch `feat/suppliers` criada a partir da `main` em `22509d2`, último commit de código. O histórico abaixo inclui a validação posterior ao PR #12 recuperada de `26ce400`. A comparação por `git diff --stat` confirmou que somente este registro diferia da base. `git status -sb`, `git log -1` e as referências do GitHub coincidiram antes da edição. Apenas `DEVELOPMENT_STATUS.md` mudou neste checkpoint. Ainda não foram executados testes do módulo.
+
+O [roadmap](docs/02-roadmap-de-desenvolvimento.md) prevê cadastro, contatos, produtos fornecidos e apoio à reposição. A proposta usa acesso de OWNER e MANAGER, versão para edição, desativação reversível, consulta por produto e vínculo de vários fornecedores com vários produtos da mesma empresa. Compras e movimentações financeiras ou de estoque ficam fora deste fluxo. Validar principalmente o isolamento dos vínculos, o acesso a contatos e edições concorrentes. O responsável autorizou a publicação de checkpoints e a abertura de um Draft PR. Merge e deploy permanecem fora do escopo.
+
+## Histórico — PR #12 integrado e validado em 01/01/2027
+
+O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi integrado por squash na `main`. O último commit de código é [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9). O [diff da integração](https://github.com/elv-moraes/SmartBusiness-AI/pull/12/files) tem 23 arquivos novos e 28 modificados. Os checkpoints posteriores ao merge modificam somente `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Não houve deploy.
+
+**632 testes distintos passaram na main**, sendo 453 unitários e 179 E2E. As repetições estão descritas nos checkpoints [`b70cd99`](https://github.com/elv-moraes/SmartBusiness-AI/commit/b70cd99a7a1cb09798f7f75f95c1a5222662abc1) e [`5818408`](https://github.com/elv-moraes/SmartBusiness-AI/commit/58184087a99f7809101de59de4f0082d455ffb9c). O GitHub não listou execuções de Actions ou verificações externas para o SHA integrado na conferência final.
+
+- No quarto banco descartável, o backend de `2a817a3` foi compilado com Prisma 7.10.0. Duas empresas de teste fizeram login. Uma venda de duas unidades reduziu o saldo de 10 para 8. Após `prisma migrate deploy` exclusivamente local, `migrate status` e `migrate diff` confirmaram 16 migrations e nenhuma diferença estrutural. Na `main`, ambos os logins funcionaram novamente. O detalhe do cliente, os indicadores e o comprovante coincidiram com os da versão anterior. A outra empresa recebeu 404. O reenvio preservou o saldo 8 e o cancelamento com devolução restaurou 10.
+- Duas requisições simultâneas de conclusão do mesmo atendimento, com chave idêntica e 100 materiais em ordem inversa, retornaram a mesma resposta e 100 baixas distintas. Cada saldo passou de 3 para 1. Nenhuma venda adicional foi criada. A empresa sem vínculo recebeu 404.
+- Conferidos os checksums, a estrutura, as permissões e a limpeza também no quarto banco. `npm ci --omit=dev` com scripts habilitados e `npm ls --omit=dev --all` passaram. A revisão dos 51 arquivos encontrou 72 links relativos válidos, 10 exemplos JSON válidos, três arquivos JSON válidos e nenhum padrão de credencial nas verificações executadas. `git diff --check` e `git fsck` passaram. O PostgreSQL de teste foi encerrado e as cópias, credenciais e bases transitórias foram removidas.
+
+Pendências conhecidas incluem 11 alertas moderados em ferramentas de desenvolvimento, aviso de VM Modules do Jest e necessidade de `btree_gist` no futuro ambiente de implantação. A auditoria das dependências de produção não encontrou alertas.
+
+## Validação da main — PostgreSQL, E2E e inicialização em 01/01/2027
+
+A `main` permanece em `22509d2`. Após `b70cd99`, apenas `DEVELOPMENT_STATUS.md` mudou na branch `feat/services-appointments`. As validações foram executadas em uma cópia limpa desse commit da main com PostgreSQL 18.4 descartável, dois papéis distintos e `btree_gist` 1.8. Nenhum banco externo foi usado.
+
+- `prisma migrate deploy` apenas nos bancos temporários, instalação do zero e atualização de 13 para 16 migrations. `prisma migrate dev` confirmou sincronização no banco novo. `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram nas três bases finalizadas, sem diferenças.
+- `npm run test:e2e -- --runInBand` passou com 179 testes em 10 suítes tanto na instalação nova quanto na atualizada. Repetições aprovadas com `--randomize --showSeed --seed=12027` e `--maxWorkers=2`. Com banco em Katmandu e isolamento padrão `REPEATABLE READ`, processo em Fortaleza, passaram os 81 testes de agenda, clientes, permissões e vendas. Permanece o aviso de VM Modules do Jest.
+- As consultas de verificação confirmaram os 16 checksums, RLS e proprietário das 11 tabelas, seis políticas, duas restrições de exclusão, permissões por coluna, acesso negado ao histórico do Prisma (42501) e ausência de dados de teste nas três bases.
+- `npm run start:prod` local, sem credencial de migrations, passou nas instalações completa e restrita às dependências de produção com a saída do build. Conferidos `/health` (200), cabeçalhos, CORS, preflight (204), três rotas privadas (401) e login com corpo vazio (400). Sem deploy.
+
+## Validação da main — instalação, qualidade e testes unitários em 01/01/2027
+
+O GitHub integrou o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) por squash na `main` em [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9), último commit de código integrado. A árvore é idêntica à do checkpoint preventivo `09da847`. O GitHub confirmou a assinatura e não registrou execuções de Actions na consulta após o merge. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Sem deploy.
+
+- Conferidos `git diff --check 2a817a3 main`, `git diff --exit-code 09da847 main` e `git fsck --no-dangling --no-reflogs`. Instalações limpas da árvore da main com Node.js 24.24.0 e npm 11.21.3. Aprovados `npm ci` (863 pacotes), `npm ci --omit=dev --ignore-scripts` (284 pacotes), `npm ls --all` e teste do Argon2 com senha sintética válida e inválida.
+- Aprovados `prisma format`, `validate` e `generate` (7.10.1), sem mudança de schema. `prettier --check` nos 32 arquivos TypeScript, ESLint sem correções e `npm run lint -- --max-warnings=0` passaram. Fontes, testes e os 19 arquivos do cliente gerado ficaram inalterados. `tsc --noEmit --incremental false` nos dois projetos, `npm run build` sem credenciais e `node --check dist/main.js` passaram.
+- `npm test -- --runInBand` e repetição com `--randomize --showSeed --seed=20270101` passaram com 453 testes em 35 suítes. `npm run test:cov` para Serviços e Agenda com toda a suíte unitária cobriu 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações. Somente os 95 testes desses módulos cobriram 242/255 linhas.
+- `npm audit --omit=dev` saiu com 0 e nenhum alerta. `npm audit` saiu com 1 por 11 alertas moderados, todos com `dev: true` no lockfile de Jest e Nest CLI. Acompanhar as correções das ferramentas em tarefa separada.
 
 ## Integração de Serviços e Agenda — 01/01/2027
 
@@ -147,7 +183,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ler este arquivo e `AGENTS.md`, conferir o Git local e consultar o PR #12. Se já estiver integrado, conferir o SHA da `main` e os checkpoints da branch antes de repetir tarefas. Validar a árvore integrada em instalações limpas e PostgreSQL isolado, incluindo atualização de bases, testes, auditorias e inicialização local. Registrar os resultados na branch de desenvolvimento. Tratar os alertas de ferramentas de desenvolvimento e Fornecedores em trabalhos separados. Não realizar deploy.
+Conferir o HEAD, `AGENTS.md` e este registro. Modelar fornecedores e vínculos no Prisma, formatar e validar, criar a migration com RLS e conferir a instalação e a atualização em PostgreSQL isolado.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
