@@ -137,6 +137,7 @@ Segurança:
 - ✅ RLS de `users` e `companies` com testes reais de PostgreSQL e HTTP
 - ✅ RLS de Vendas e Clientes com vínculo opcional restrito à própria empresa
 - ✅ [RLS de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) e restrições contra sobreposição de horários
+- ✅ [RLS de Fornecedores](banco-de-dados/09-rls-fornecedores.md) com isolamento dos dois lados de cada vínculo
 - ✅ Login antes da identificação da empresa por função restrita ao e-mail de uma conta ativa
 
 Integridade e concorrência:
@@ -199,12 +200,11 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 - ✅ Baixa dos materiais utilizados na conclusão e vínculo com as movimentações de estoque
 - ✅ Identificadores de atendimento e das baixas disponíveis para futura cobrança e conciliação
 
-## 11. Fornecedores ⏳
+## 11. Fornecedores ✅
 
-- Cadastro de fornecedores
-- Dados de contato
-- Produtos fornecidos
-- Base para compras e reposição de estoque
+- ✅ [Cadastro de fornecedores](especificacoes/08-fornecedores.md), contatos, anotações e desativação reversível
+- ✅ Vínculos por empresa com vários produtos e fornecedores, com edição por versão
+- ✅ Consulta de fornecedores por produto e de itens com estoque baixo por fornecedor para apoiar compras e reposição
 
 ---
 
@@ -404,8 +404,8 @@ Atividades:
 
 A API já indica os produtos com estoque baixo ou esgotado. A pendência de alertas nesta fase cobre o envio automático de avisos e a apresentação no painel.
 
-> **Fase 4 — Relacionamentos comerciais**
+> **Fase 5 — Vendas**
 
-Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md), a [tabela de Clientes](banco-de-dados/07-rls-clientes.md) e as [duas tabelas de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
+Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md), a [tabela de Clientes](banco-de-dados/07-rls-clientes.md), as [duas tabelas de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) e as [duas tabelas de Fornecedores](banco-de-dados/09-rls-fornecedores.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
 
-A venda direta de produtos da Fase 5 foi antecipada e agora aceita um cliente da mesma empresa. O próximo passo da Fase 4 é o cadastro de fornecedores. A cobrança de serviços, os pagamentos e a conciliação financeira permanecem pendentes.
+A API da Fase 4 cobre Clientes, Serviços, Agenda e Fornecedores. A venda direta de produtos aceita um cliente da mesma empresa. O próximo passo previsto é vincular a cobrança de serviços aos atendimentos sem repetir a baixa de materiais. Pagamentos e conciliação financeira permanecem pendentes.

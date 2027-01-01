@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — contrato e regressão em instalação limpa — 01/01/2027
+
+Em `feat/suppliers`, último commit de backend `2e0384d`, API em `28c9358`. Criados os documentos [Fornecedores](docs/especificacoes/08-fornecedores.md) e [RLS de Fornecedores](docs/banco-de-dados/09-rls-fornecedores.md). Atualizados `AGENTS.md`, README, roadmap, decisões de arquitetura, modelo de domínio, jornada, referência do guia de RLS da agenda e este registro. A documentação posiciona a cobrança de serviços entre as próximas etapas e mantém o escopo atual restrito a cadastro e consulta.
+
+- Cópia limpa do Git com Node.js 24.24.0 e npm 11.21.3. `npm ci`, `npm ls --all`, instalação com `--omit=dev --ignore-scripts` e verificação do Argon2 passaram. Manifesto e lockfile idênticos à base. `npm audit --omit=dev` sem alertas. `npm audit` saiu com 1 por 11 moderados de desenvolvimento em Jest e Nest CLI, já presentes na base.
+- `prisma format`, `validate`, `generate`, aplicação local das 17 migrations em outra base vazia, `migrate dev`, `migrate status` e `migrate diff` aprovados. Nenhuma diferença estrutural. Prettier nos 16 arquivos TS, TypeScript geral e de build, build, ESLint com e sem correções e `git diff --check main` passaram. Nenhuma alteração em fontes, testes ou 21 arquivos do cliente gerado. Conferidos 76 links relativos e dois exemplos JSON.
+- `npm test -- --runInBand` passou com 520 testes e repetição aleatória com semente 130127. `npm run test:e2e -- --runInBand` passou com 207 testes na instalação nova e na atualizada, e em ordem aleatória com semente 20270101. `npm run test:cov` com os 520 testes para o módulo, DTO de contatos e filtro de alertas cobriu 147/147 linhas, 38/38 funções e 75/82 ramificações. Apenas os 67 unitários do módulo cobriram 110/116 linhas próprias.
+
 ## Fornecedores — regressão HTTP e concorrência — 01/01/2027
 
 Após `28c9358`, último código da API na `feat/suppliers`, este checkpoint acrescenta `backend/test/suppliers.e2e-spec.ts` e atualiza este registro. O primeiro ensaio barrou a criação de dois produtos de teste por nomes com uma letra. Corrigi as fixtures mantendo a restrição de nome.
@@ -212,7 +220,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Validar a árvore em cópia limpa, repetir as suítes completas, conferir migrations e privilégios, atualizar os documentos e abrir o Draft PR de Fornecedores. Não integrar nem implantar.
+Conferir a repetição em paralelo, o isolamento alternativo, as permissões, os checksums e a inicialização local. Confirmar o diff remoto e publicar o Draft PR na base main sem merge ou deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

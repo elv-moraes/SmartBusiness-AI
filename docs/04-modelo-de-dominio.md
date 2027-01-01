@@ -8,7 +8,7 @@ A empresa delimita os dados que cada pessoa pode consultar ou modificar. O usuá
 
 ## Cliente e fornecedor
 
-Cada cliente pertence a uma empresa. Uma venda pode identificar um cliente da mesma empresa ou ficar sem identificação. O histórico preserva cancelamentos e o resumo inclui somente compras concluídas. A agenda permite consultar os atendimentos do cliente por intervalo e situação. O histórico de pagamentos permanece planejado. O fornecedor atende a empresa com produtos ou insumos e poderá ser consultado durante a reposição.
+Cada cliente pertence a uma empresa. Uma venda pode identificar um cliente da mesma empresa ou ficar sem identificação. O histórico preserva cancelamentos e o resumo inclui somente compras concluídas. A agenda permite consultar os atendimentos do cliente por intervalo e situação. O histórico de pagamentos permanece planejado. Um [fornecedor](especificacoes/08-fornecedores.md) pertence a uma empresa e oferece produtos ou insumos do catálogo dessa empresa. Vários fornecedores podem atender o mesmo produto. Ao repor um item, a gerência pode identificar os fornecedores ativos e os demais produtos com estoque baixo de cada um. Desativar um cadastro mantém os vínculos.
 
 ## Categoria, produto e movimentação
 
