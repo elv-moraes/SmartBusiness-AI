@@ -46,6 +46,13 @@ Após `accaa47`, `npm update --package-lock-only --ignore-scripts typescript-esl
 - `npm audit --omit=dev` sem alertas. `npm audit` retornou 1 com 11 alertas moderados na árvore de desenvolvimento de Jest e Nest CLI (`glob` e `minimatch`). O ensaio com Jest 30.5.2 aumentou a contagem de moderados e foi descartado. O Nest CLI 11.0.24 requer `glob@13.0.6`. Não foram impostas versões principais incompatíveis a essas ferramentas.
 - Em uma cópia limpa, o build incluiu `prisma.config.ts` e emitiu `dist/src/main.js`. `npm run start:prod` terminou com `MODULE_NOT_FOUND` ao buscar `dist/main`. O próximo checkpoint trata esse problema.
 
+### 6. Inicialização do backend compilado
+
+Após `ac7dccd`, `backend/tsconfig.build.json` passou a compilar apenas o código de `src`. O TypeScript continua verificando a configuração da CLI na checagem geral. Em `backend/package.json`, o novo `postbuild` executa `node --check dist/main.js`. Esse comando reproduziu a falha na saída antiga e passou após a alteração. A entrada de `start:prod` permanece igual. Este registro foi atualizado no mesmo checkpoint.
+
+- `npm run build` produziu `dist/main.js`, sem os testes nem `prisma.config.js`. `npm run start:prod` foi executado apenas em ambiente local de testes, sem a variável de migrations, na árvore completa e também em cópia com `npm ci --omit=dev --ignore-scripts` mais o artefato compilado. As duas execuções retornaram 200 em `/health`, 401 nas três rotas privadas testadas e 400 para login com corpo vazio. CORS e o cabeçalho `nosniff` foram conferidos.
+- `npm ls --all`, TypeScript com os dois arquivos de configuração, ESLint sem avisos, Prettier nos 32 arquivos TypeScript do PR, 453 testes unitários e 179 E2E aprovados. Banco sem fixtures. Auditorias repetidas na árvore da branch com 0 alertas sem dependências de desenvolvimento e 11 moderados no total. `git diff --check` e `git fsck` sem erros.
+
 ## Histórico da revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
@@ -113,7 +120,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Restringir a compilação da aplicação a src e conferir a existência da entrada de start:prod após o build. Repetir a inicialização em banco local sem credencial de migrations e as validações finais. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Reunir os resultados da instalação do zero, lint, cobertura, testes aleatórios e paralelos, atualização de 13 para 16 migrations e isolamento. Atualizar a descrição do PR #12 e fechar o checkpoint de manutenção. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
