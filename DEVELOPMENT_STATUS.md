@@ -2,6 +2,13 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — regressão HTTP e concorrência — 01/01/2027
+
+Após `28c9358`, último código da API na `feat/suppliers`, este checkpoint acrescenta `backend/test/suppliers.e2e-spec.ts` e atualiza este registro. O primeiro ensaio barrou a criação de dois produtos de teste por nomes com uma letra. Corrigi as fixtures mantendo a restrição de nome.
+
+- `npm run test:e2e -- --runInBand suppliers` passou com 28 testes entre HTTP e RLS. Repetição em ordem aleatória com semente 130127, isolamento padrão `REPEATABLE READ` e banco em Katmandu também passou. ESLint, Prettier e TypeScript passaram.
+- Confirmados bloqueio por empresa, revogação imediata, campos privados, critérios de alerta, estoque intacto e reversão integral de lotes. Duas edições com a mesma versão resultaram em um 200 e um 409. O vínculo que aguardou a desativação concorrente de um produto recebeu 409, preservando a versão. Falta a regressão completa em instalação limpa.
+
 ## Fornecedores — API e edição concorrente — 01/01/2027
 
 Em `feat/suppliers` após `501819b`, o código deste checkpoint adiciona `suppliers.module.ts`, controller, service e os dois testes em `backend/src/suppliers`. Altera `src/app.module.ts` e `src/stock-alerts/stock-alerts.service.ts`, extrai `stock-alert-filter.ts` e atualiza este registro.
@@ -205,7 +212,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Executar testes E2E de Fornecedores no PostgreSQL isolado. Verificar reversão de lotes, disputas de edição, permissões com tokens antigos, alertas e integridade do estoque. Depois documentar e validar a entrega completa.
+Validar a árvore em cópia limpa, repetir as suítes completas, conferir migrations e privilégios, atualizar os documentos e abrir o Draft PR de Fornecedores. Não integrar nem implantar.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
