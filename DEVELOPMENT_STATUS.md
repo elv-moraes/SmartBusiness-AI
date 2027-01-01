@@ -14,6 +14,13 @@ Arquivos deste checkpoint: `backend/package-lock.json` e `DEVELOPMENT_STATUS.md`
 - `npm ls --depth=0`, `prisma validate`, `prisma generate`, `prisma migrate status` e `prisma migrate diff` aprovados. As 16 migrations foram aplicadas em PostgreSQL 18.4 local descartável com fuso de Fortaleza e dois papéis distintos. Nenhuma diferença estrutural.
 - `npm test -- --runInBand` passou com 453 testes e `npm run test:e2e -- --runInBand` com 179. ESLint sem correção automática e com zero avisos, `tsc --noEmit --incremental false`, `npm run build` e `git diff --check` aprovados.
 
+### 2. Dependências transitivas da API e das ferramentas
+
+Após `4388ae4`, atualizados `backend/package-lock.json` e este registro. O comando `npm update --package-lock-only --ignore-scripts body-parser qs semver fast-uri brace-expansion browserslist baseline-browser-mapping js-yaml terser` alterou 22 resoluções compatíveis, sem adicionar pacotes nem alterar o manifesto. Conferidos os registros de origem e integridade. A instalação local preservou o lockfile.
+
+- `npm audit --omit=dev` retornou 7 alertas altos. `npm audit` retornou os mesmos 7 e 17 moderados. Ambos terminaram com código 1. As dependências em análise são as de NestJS, Prisma e ferramentas de desenvolvimento.
+- Repetidos `npm ls`, validação e geração do Prisma, status das 16 migrations, diff estrutural, testes em série (453 unitários e 179 E2E), ESLint sem avisos, TypeScript, build e `git diff --check`. Todos passaram no estado deste checkpoint.
+
 ## Histórico da revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
@@ -81,7 +88,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Em seguida, testar as atualizações transitivas restantes dentro dos intervalos já aceitos, conferir o diff do lockfile e repetir auditorias e regressão. Avaliar NestJS e Prisma separadamente. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Verificar o conjunto NestJS 11 e a versão de multer resolvida, testar o backend e salvar novo checkpoint antes de atualizar o Prisma. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
