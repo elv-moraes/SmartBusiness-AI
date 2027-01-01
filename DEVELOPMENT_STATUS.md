@@ -2,9 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — validação concluída em 01/01/2027
+## Integração de Serviços e Agenda — 01/01/2027
 
-A última alteração do backend está em [`d20c6e4`](https://github.com/elv-moraes/SmartBusiness-AI/commit/d20c6e4820222e36d7281cd4ee621b3215843b00). Este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. A descrição do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi atualizada. O PR permanece em rascunho e `main` permanece em `2a817a3`. Não houve merge nem deploy.
+O responsável autorizou integrar o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e repetir as validações na `main`. O deploy continua fora do escopo. A página do PR identifica o resultado da integração. Os [checkpoints na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/services-appointments/DEVELOPMENT_STATUS.md) registram os resultados após o merge.
+
+Na conferência anterior ao merge, `git status --short --branch` e `git log -1` confirmaram a cópia limpa em `de3c700`, também no GitHub. A base `2a817a3` era ancestral da branch e `git diff --check main HEAD` passou. O GitHub indicou que o PR podia ser integrado sem conflitos. Última alteração do backend em `d20c6e4`. Apenas este arquivo foi atualizado nesta etapa.
+
+## Validação da branch antes da integração — 01/01/2027
+
+A última alteração do backend está em [`d20c6e4`](https://github.com/elv-moraes/SmartBusiness-AI/commit/d20c6e4820222e36d7281cd4ee621b3215843b00). Este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. A descrição do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi atualizada. Naquele momento, o PR estava em rascunho e a base era `2a817a3`.
 
 | Auditoria | Em `7850713` | Em `d20c6e4` |
 | --- | --- | --- |
@@ -141,7 +147,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Conferir a decisão do responsável sobre a integração do PR #12. Até lá, manter o rascunho. Fornecedores continua como próxima entrega do roadmap, em trabalho separado. Merge e deploy exigem autorizações explícitas independentes.
+Ler este arquivo e `AGENTS.md`, conferir o Git local e consultar o PR #12. Se já estiver integrado, conferir o SHA da `main` e os checkpoints da branch antes de repetir tarefas. Validar a árvore integrada em instalações limpas e PostgreSQL isolado, incluindo atualização de bases, testes, auditorias e inicialização local. Registrar os resultados na branch de desenvolvimento. Tratar os alertas de ferramentas de desenvolvimento e Fornecedores em trabalhos separados. Não realizar deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
