@@ -236,6 +236,43 @@ describe('Supplier management and restocking on PostgreSQL', () => {
     });
   });
 
+  it('limits each list to 100 products without limiting the full catalog', async () => {
+    const { companyId } = actor;
+    const ids = Array.from({ length: 101 }, () => randomUUID());
+    await prisma.withCompanyContext(companyId, async (tx) => {
+      const category = await tx.category.create({
+        data: { companyId, name: randomUUID() },
+      });
+      await tx.product.createMany({
+        data: ids.map((id, index) => ({
+          id,
+          companyId,
+          categoryId: category.id,
+          name: 'Peça ' + String(index).padStart(3, '0'),
+          salePrice: '9.99',
+        })),
+      });
+    });
+    await create({ name: 'Excesso', productIds: ids }).expect(400);
+    expect((await get('/suppliers').expect(200)).body).toMatchObject({
+      meta: { total: 0 },
+    });
+
+    const batch = ids.slice(0, 100);
+    const id = await register(batch);
+    await update(id, { version: 1, removeProductIds: batch }).expect(200);
+    await update(id, { version: 2, addProductIds: ids }).expect(400);
+    await update(id, { version: 2, addProductIds: batch }).expect(200);
+    await update(id, { version: 3, addProductIds: [ids[100]] }).expect(200);
+    await update(id, { version: 4, removeProductIds: ids }).expect(400);
+    const page = await items(id).query({ page: 2, limit: 100 }).expect(200);
+    expect(page.body).toMatchObject({
+      supplierVersion: 4,
+      data: [{ id: ids[100] }],
+      meta: { page: 2, total: 101, totalPages: 2 },
+    });
+  });
+
   it('hides existing foreign suppliers, products and associations in either direction', async () => {
     const p = await product(),
       other = await product('Outro', 0, 0, otherCompany);
@@ -410,45 +447,94 @@ describe('Supplier management and restocking on PostgreSQL', () => {
     });
   });
 
-  it('rechecks product status after a concurrent deactivation and rolls back the link', async () => {
-    const id = await register(),
-      p = await product();
+  async function writeAfterConcurrentChange(
+    sql: string,
+    targetId: string,
+    send: () => request.Test,
+  ) {
     const db = await connectTestRuntime();
+    let pending: Promise<number> | undefined;
     try {
       await db.query('BEGIN');
       await db.query("SELECT set_config('app.company_id',$1,true)", [
         actor.companyId,
       ]);
-      await db.query(
-        'UPDATE public.products SET is_active=false, version=version+1 WHERE company_id=$1 AND id=$2',
-        [actor.companyId, p],
-      );
-      const pending = update(id, { version: 1, addProductIds: [p] }).then(
-        (r) => r.status,
-      );
-      try {
-        const deadline = Date.now() + 3000;
-        while (
-          !(
-            await db.query(
-              'SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)) LIMIT 1',
-            )
-          ).rowCount
-        ) {
-          if (Date.now() >= deadline)
-            throw new Error('Expected product lock contention');
-          await delay(10);
-        }
-      } finally {
-        await db.query('COMMIT');
+      const changed = await db.query(sql, [actor.companyId, targetId]);
+      expect(changed.rowCount).toBe(1);
+      pending = send().then((response) => response.status);
+
+      // Only release our lock once the HTTP transaction is waiting for it.
+      const deadline = Date.now() + 3000;
+      for (;;) {
+        const waiting = await db.query(
+          `SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid)) LIMIT 1`,
+        );
+        if (waiting.rowCount) break;
+        if (Date.now() >= deadline)
+          throw new Error('Expected the supplier write to wait for a lock');
+        await delay(10);
       }
-      expect(await pending).toBe(409);
-      expect((await items(id).expect(200)).body).toMatchObject({
-        supplierVersion: 1,
-        data: [],
-      });
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      await pending;
+      throw error;
     } finally {
       await db.end();
     }
+    return pending;
+  }
+
+  it.each([
+    {
+      change: 'demotion',
+      sql: "UPDATE public.users SET role='EMPLOYEE' WHERE company_id=$1 AND id=$2",
+      status: 403,
+    },
+    {
+      change: 'deactivation',
+      sql: 'UPDATE public.users SET is_active=false WHERE company_id=$1 AND id=$2',
+      status: 401,
+    },
+  ])(
+    'rechecks the manager after concurrent $change before editing contacts or links',
+    async ({ sql, status }) => {
+      const manager = await createTestActor(prisma, actor.companyId, 'MANAGER');
+      const previous = await product();
+      const replacement = await product();
+      const id = await register([previous]);
+      const before = await get(path(id)).expect(200);
+      const patch = {
+        version: 1,
+        contactName: 'Novo contato',
+        removeProductIds: [previous],
+        addProductIds: [replacement],
+      };
+      const result = await writeAfterConcurrentChange(sql, manager.sub, () =>
+        update(id, patch, jwt.sign(manager)),
+      );
+      expect(result).toBe(status);
+      expect((await get(path(id)).expect(200)).body).toEqual(before.body);
+      expect((await items(id).expect(200)).body).toMatchObject({
+        supplierVersion: 1,
+        data: [{ id: previous }],
+      });
+    },
+  );
+
+  it('rechecks product status after a concurrent deactivation and rolls back the link', async () => {
+    const id = await register(),
+      p = await product();
+    const result = await writeAfterConcurrentChange(
+      'UPDATE public.products SET is_active=false, version=version+1 WHERE company_id=$1 AND id=$2',
+      p,
+      () => update(id, { version: 1, addProductIds: [p] }),
+    );
+    expect(result).toBe(409);
+    expect((await items(id).expect(200)).body).toMatchObject({
+      supplierVersion: 1,
+      data: [],
+    });
   });
 });

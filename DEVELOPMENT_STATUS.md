@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — lotes e revogação durante a edição — 01/01/2027
+
+Em `feat/suppliers` após [`ac67be5`](https://github.com/elv-moraes/SmartBusiness-AI/commit/ac67be5b2af519b9e21ff5c721e58c2627ff5e21), último código da API. Alterados `backend/test/suppliers.e2e-spec.ts` e este registro. Nenhuma alteração de permissões, schema ou dependências.
+
+- O novo teste HTTP confirma 400 para 101 identificadores nas três listas. Lotes de 100 funcionaram no cadastro, na remoção e na inclusão. Com mais um vínculo, o item 101 apareceu sozinho na segunda página. A remoção excessiva preservou os 101 vínculos e a versão.
+- Em dois testes, uma segunda conexão de runtime atualizou a conta do gerente. O teste só confirmou a alteração depois de observar a transação HTTP aguardando a trava no PostgreSQL. A perda do perfil retornou 403 e a desativação, 401. O cadastro, a versão e o vínculo original foram preservados nos dois casos. A desativação concorrente do produto continua retornando 409.
+- PostgreSQL 18.4 descartável com `btree_gist` 1.8, 17 migrations locais e papéis separados. `prisma migrate status` e `migrate diff` passaram no banco novo. `npm run test:e2e -- --runInBand suppliers` passou com 31 testes, inclusive na repetição com banco em Katmandu, isolamento padrão `REPEATABLE READ` e semente 130127. Com `suppliers customers tenant-rls --randomize --showSeed --seed=20270101`, passaram 54. Prettier, ESLint sem avisos, TypeScript e `git diff --check main` passaram. Pendente a validação integral em instalação limpa.
+
 ## Fornecedores — limite por lote no PR #13 — 01/01/2027
 
 Retomada em `feat/suppliers` no checkpoint `b234ead`, confirmado no GitHub. Lidos os dois arquivos de continuidade nesta branch e em `feat/services-appointments` (`26ce400`). A `main` continua em `22509d2`. Último código anterior em `28c9358`, testes em `2e0384d`. Recuperadas as duas alterações locais em `backend/src/suppliers/dto/supplier.dto.ts` e `supplier.dto.spec.ts`. Este registro também foi atualizado.
@@ -245,7 +253,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Em `feat/suppliers`, testar via HTTP os três lotes acima do limite e a revogação concorrente do acesso durante uma escrita. Repetir a validação geral e atualizar o PR #13 em rascunho, sem merge nem deploy.
+Em `feat/suppliers`, repetir instalação, lint, build, testes completos, validação do banco novo e da atualização desde a main, auditorias e inicialização local. Registrar resultados e atualizar o PR #13 em rascunho. Sem merge nem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
