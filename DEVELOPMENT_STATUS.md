@@ -38,6 +38,14 @@ Dois ajustes transitórios em `overrides` limitam a substituição a `effect@3.2
 - `prisma format`, `validate`, `generate`, `migrate deploy` e `migrate dev` em banco novo sem novas alterações. `migrate status` e `migrate diff` aprovados nele e no banco preparado com 7.10.0. Conferidos os checksums das 16 migrations, RLS, privilégios e limpeza das fixtures. A consulta inicial em processo separado não alcançou a instância temporária. A repetição com o banco iniciado no mesmo ambiente passou.
 - Testes em série aprovados no banco novo (453 unitários e 179 E2E), assim como ESLint, TypeScript, build e `git diff --check`.
 
+### 5. Verificação de permissões nos testes e dependências de lint
+
+Após `accaa47`, `npm update --package-lock-only --ignore-scripts typescript-eslint` resolveu a versão 8.79.0 no `backend/package-lock.json`. O lint em instalação limpa identificou dois usos de métodos sem o objeto de origem. Nos testes `backend/src/categories/categories.controller.spec.ts` e `backend/src/products/products.controller.spec.ts`, a consulta usa `Reflect.get` para recuperar o método cujos metadados são lidos. Mantidas as asserções de permissões e todas as regras de lint. Este registro também foi atualizado.
+
+- `npm ci` em cópia isolada, os 17 testes dos dois controllers, Prettier, ESLint com zero avisos e `git diff --check` passaram. Na branch, repetidos `npm ls`, Prisma (validate, generate, migrate status e diff), Jest em série (453 unitários e 179 E2E), TypeScript, build e conferência do banco com sucesso.
+- `npm audit --omit=dev` sem alertas. `npm audit` retornou 1 com 11 alertas moderados na árvore de desenvolvimento de Jest e Nest CLI (`glob` e `minimatch`). O ensaio com Jest 30.5.2 aumentou a contagem de moderados e foi descartado. O Nest CLI 11.0.24 requer `glob@13.0.6`. Não foram impostas versões principais incompatíveis a essas ferramentas.
+- Em uma cópia limpa, o build incluiu `prisma.config.ts` e emitiu `dist/src/main.js`. `npm run start:prod` terminou com `MODULE_NOT_FOUND` ao buscar `dist/main`. O próximo checkpoint trata esse problema.
+
 ## Histórico da revisão técnica do [Draft PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12)
 
 A revisão começou em `14cec5d` com Git local e remoto sincronizados e `main` em `2a817a3`. O catálogo e a [agenda](docs/especificacoes/07-servicos-e-agenda.md) já incluem reservas, controle de horários por cliente e profissional, remarcações com versão, histórico, cancelamento e conclusão com consumo atômico de materiais. A autorização usa a conta ativa e o perfil do token. Há RLS nas onze tabelas de negócio. O PR permanece em rascunho, sem merge nem deploy.
@@ -105,7 +113,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Testar a atualização de typescript-eslint dentro da versão 8. Conferir as duas leituras de metadados de papéis nos testes de Categorias e Produtos, repetir as validações e verificar a inicialização local do pacote compilado. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Restringir a compilação da aplicação a src e conferir a existência da entrada de start:prod após o build. Repetir a inicialização em banco local sem credencial de migrations e as validações finais. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

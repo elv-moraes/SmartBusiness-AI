@@ -182,7 +182,7 @@ describe('CategoriesController', () => {
   function getRolesMetadata(methodName: keyof CategoriesController) {
     return Reflect.getMetadata(
       ROLES_KEY,
-      CategoriesController.prototype[methodName],
+      Reflect.get(CategoriesController.prototype, methodName),
     ) as UserRole[] | undefined;
   }
 });

@@ -48,7 +48,7 @@ describe('ProductsController', () => {
       expect(
         Reflect.getMetadata(
           ROLES_KEY,
-          ProductsController.prototype[method],
+          Reflect.get(ProductsController.prototype, method),
         ) as unknown,
       ).toEqual([UserRole.OWNER, UserRole.MANAGER]);
     },
