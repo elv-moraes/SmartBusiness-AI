@@ -2,7 +2,28 @@
 
 Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — manutenção das dependências do backend
+## Último checkpoint — validação concluída em 01/01/2027
+
+A última alteração do backend está em [`d20c6e4`](https://github.com/elv-moraes/SmartBusiness-AI/commit/d20c6e4820222e36d7281cd4ee621b3215843b00). Este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. A descrição do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi atualizada. O PR permanece em rascunho e `main` permanece em `2a817a3`. Não houve merge nem deploy.
+
+| Auditoria | Em `7850713` | Em `d20c6e4` |
+| --- | --- | --- |
+| `npm audit --omit=dev` | 13 alertas, 2 críticos | 0 alertas, saída 0 |
+| `npm audit` | 36 alertas, 3 críticos | 11 moderados, saída 1 |
+
+As contagens se sobrepõem. Os 11 alertas restantes estão na árvore de desenvolvimento do Jest e do Nest CLI. Todos os caminhos indicados pelo npm têm `dev: true` no lockfile. Reavaliar as versões compatíveis de `glob` e `minimatch` e os dois `overrides` do Prisma em atualização dedicada. O aviso experimental de VM Modules continua no Jest.
+
+### Evidências finais
+
+Foram alterados seis arquivos nesta retomada, sem novos arquivos rastreados. Confira os [seis commits do backend e seus registros](https://github.com/elv-moraes/SmartBusiness-AI/compare/7850713...d20c6e4). O PR completo tem 23 arquivos novos e 28 modificados em relação a `main`.
+
+- `npm ci` em cópia limpa instalou 863 pacotes com Node.js 24.24.0 e npm 11.21.3. `npm ls --all`, build sem credenciais, `node --check dist/main.js` e testes de inicialização local aprovados.
+- **632 testes distintos aprovados** (453 unitários e 179 E2E). Repetições aprovadas em ordem aleatória com sementes 20270101 e 12027, respectivamente. Os 179 E2E também passaram com `--maxWorkers=2`.
+- `npm run test:cov` com os 453 unitários e coleta restrita a `services` e `appointments` cobriu 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações (87,42%). A execução apenas dos 95 testes desses módulos cobriu 242/255 linhas.
+- No PostgreSQL 18.4 isolado, a instalação do zero e a atualização de 13 para 16 migrations passaram. O ensaio atual usou um banco vazio para a atualização. O ensaio anterior com histórico de vendas consta abaixo. Em `REPEATABLE READ` por padrão, banco no fuso de Katmandu e processo no de Fortaleza, passaram 81 testes de agenda, clientes, permissões e vendas. Nos três bancos, conferidos os checksums, a estrutura, o isolamento e a limpeza das tabelas.
+- ESLint sem avisos com e sem correção automática. A verificação do SHA-256 do cliente Prisma e a comparação dos diretórios `src` e `test` confirmaram que o lint não os alterou. TypeScript, Prettier, `git diff --check` e `git fsck` aprovados.
+
+## Histórico da manutenção do backend
 
 Retomada de `7850713`, confirmado no GitHub e no Git local. O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) continua em rascunho. A última mudança de código da API foi `09bee6b`. A revisão funcional já estava concluída. Esta etapa trata os alertas registrados naquela revisão em commits separados na mesma branch. Sem alteração de contratos, dados reais ou migrations. Sem merge nem deploy.
 
@@ -90,7 +111,7 @@ Se uma transação independente confirmasse a ocupação após a consulta de dis
 
 As consultas de lista e detalhe do estoque já filtravam `appointmentId` pelo perfil atual, mas não instruíam os clientes a descartar a resposta. Ambas agora usam `Cache-Control: private, no-store`. O teste confere a igualdade entre lista e detalhe e a remoção do vínculo com o mesmo token após a mudança de `MANAGER` para `EMPLOYEE`. O acesso à agenda passa a retornar 403.
 
-## Validação final em ambiente isolado
+## Validação anterior em ambiente isolado (31/12/2026)
 
 Node.js 24.24.0, npm 11.21.3, PostgreSQL 18.4 e `btree_gist` 1.8. A revisão acrescentou sete testes aos 625 da versão original. **Passaram 632 testes distintos**. As repetições ficam fora da contagem. A consulta ao GitHub para `09bee6b` não mostrou execuções de Actions de push ou pull request.
 
@@ -120,7 +141,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Reunir os resultados da instalação do zero, lint, cobertura, testes aleatórios e paralelos, atualização de 13 para 16 migrations e isolamento. Atualizar a descrição do PR #12 e fechar o checkpoint de manutenção. Manter o PR em rascunho. Merge e deploy exigem autorizações explícitas independentes.
+Antes de retomar, ler este arquivo e `AGENTS.md`. Conferir `git status --short --branch`, `git log -1 --oneline`, o HEAD do [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) e a referência de `main`. Preservar qualquer alteração adicional. Conferir a decisão do responsável sobre a integração do PR #12. Até lá, manter o rascunho. Fornecedores continua como próxima entrega do roadmap, em trabalho separado. Merge e deploy exigem autorizações explícitas independentes.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
