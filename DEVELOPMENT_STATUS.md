@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Fornecedores — testes unitários sem credenciais externas — 01/01/2027
+
+Na `feat/suppliers`, última alteração de API em `ac67be5` e dos testes HTTP em [`88b0b83`](https://github.com/elv-moraes/SmartBusiness-AI/commit/88b0b831e7bbb54c8387603af6e32b88f5a3fabf). Alterados apenas `backend/src/app.module.spec.ts` e este registro. O teste de compilação do módulo passou a fornecer uma configuração local em memória, sem senha, com chave efêmera e sem modificar o ambiente do processo. O teste confere o provedor JWT e o método de contexto da empresa no cliente Prisma. A configuração da aplicação em execução permanece obrigatória.
+
+- Na instalação limpa de `88b0b83`, `npm test -- --runInBand` sem configuração de banco falhou em 1 de 523 testes. Reproduzido isoladamente o mesmo erro na `main`. Com o banco configurado os 523 passavam. Uma asserção intermediária por classe não funcionou com o cliente Prisma. Após verificar o método público, o teste isolado e os 523 unitários em 38 suítes passaram sem configuração externa. Prettier, ESLint sem avisos, TypeScript e `git diff --check main` aprovados.
+- Em `88b0b83`, instalação limpa, Prisma, ESLint com e sem correções, TypeScript geral e de build, Prettier e build passaram. Os 210 E2E em 12 suítes passaram em série, em ordem aleatória com semente 20270101, com dois workers e no banco em Katmandu com isolamento padrão `REPEATABLE READ` e semente 130127. Com banco configurado e 16 migrations, a base `22509d2` passou em 453 unitários e 179 E2E.
+- `npm audit --omit=dev` saiu com 0 e nenhum alerta. `npm audit` saiu com 1 por 11 moderados de Jest e Nest CLI, todos marcados como desenvolvimento no lockfile. Permanece o aviso experimental de VM Modules no Jest. Ainda falta validar a atualização com dados, o processo compilado e a árvore final.
+
 ## Fornecedores — lotes e revogação durante a edição — 01/01/2027
 
 Em `feat/suppliers` após [`ac67be5`](https://github.com/elv-moraes/SmartBusiness-AI/commit/ac67be5b2af519b9e21ff5c721e58c2627ff5e21), último código da API. Alterados `backend/test/suppliers.e2e-spec.ts` e este registro. Nenhuma alteração de permissões, schema ou dependências.
@@ -253,7 +261,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Em `feat/suppliers`, repetir instalação, lint, build, testes completos, validação do banco novo e da atualização desde a main, auditorias e inicialização local. Registrar resultados e atualizar o PR #13 em rascunho. Sem merge nem deploy.
+Na `feat/suppliers`, concluir a validação em cópia limpa deste checkpoint. Conferir a atualização de 16 para 17 migrations com dados de teste, a inicialização com e sem dependências de desenvolvimento e os resultados completos. Atualizar o PR #13 mantendo o rascunho. Sem merge nem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
