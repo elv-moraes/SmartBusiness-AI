@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Cobrança pela API de Vendas — 01/01/2027
+## Último checkpoint — Concorrência, estoque e autorização por HTTP — 01/01/2027
+
+Na `feat/appointment-billing`, após [`64205e9`](https://github.com/elv-moraes/SmartBusiness-AI/commit/64205e9429a282f1e0910d0dbc76c306d8e3a617), este é o último checkpoint de código. A nova suíte usa a API real com duas empresas temporárias. Confere o valor histórico após desativação do serviço e cliente, escolha e preço das peças, saldo já zerado, devolução parcial, indicadores, filtros, reenvio após cancelamento e restrições de acesso com o token anterior. Também reproduz a corrida entre conclusão e cobrança, chaves diferentes para um atendimento e conflito com venda direta.
+
+Em PostgreSQL local, `npm run test:e2e -- --runInBand appointment-billing` passou nos 11 testes. Corrigi quatro avisos de tipagem de matchers na primeira execução do lint. Prettier, ESLint com zero avisos, `tsc --noEmit --incremental false` e `git diff --check` passaram. Faltam os testes negativos da migration com o papel de runtime, a documentação e a regressão completa.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/test/appointment-billing.e2e-spec.ts`. Sem merge ou deploy.
+
+## Histórico — Cobrança pela API de Vendas — 01/01/2027
 
 Na `feat/appointment-billing`, após [`cd025e6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/cd025e627fa290f920549c963cfb3fbe584bf0e2), este é o último checkpoint de código. `POST /sales/appointments/:appointmentId` usa autenticação, acesso de gestão e a chave de criação das vendas. A transação bloqueia o atendimento, verifica conclusão e unicidade e recupera cliente, preço e quantidades. A venda não cria baixa. O comprovante mostra o serviço e os identificadores das baixas das peças cobradas. Apenas a gestão recebe os vínculos e filtra por `appointmentId`.
 
@@ -348,7 +356,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na mesma branch, exercitar a rota sobre PostgreSQL real com e sem peças, reenvios, cancelamentos e concorrência. Validar também os limites de acesso e as proteções SQL.
+Validar via SQL com smartbusiness_app o vínculo composto, os valores e o limite de materiais, o bloqueio de uma segunda baixa e os limites de retorno no cancelamento.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
