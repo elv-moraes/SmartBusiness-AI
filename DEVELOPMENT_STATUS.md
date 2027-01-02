@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Fase 5, cobrança de atendimentos pronta para revisão — 01/01/2027
+## Último checkpoint — Revisão técnica iniciada com reprodução em ambiente isolado — 01/01/2027
+
+Na `feat/appointment-billing`, após [`e2bd5a5`](https://github.com/elv-moraes/SmartBusiness-AI/commit/e2bd5a555e41cb6cd48bd04b48d8f00eceace766), o Git local estava limpo e o GitHub confirmou o mesmo HEAD. A base continua em `5f1c5c6` e o último commit de código e testes era `854a56b`. A entrega em revisão tem 26 arquivos. Conferi `git status -sb`, `git log`, `git diff --check main HEAD`, o contexto de AGENTS.md e o histórico. Preservei a regra de uma cobrança por atendimento, inclusive após cancelamento.
+
+Em cópia limpa do ponto de partida, `npm ci --no-fund --no-audit --prefer-offline`, `npm test -- --runInBand` (559 unitários) e `npm run test:e2e -- --runInBand` (226 E2E) passaram. A instância PostgreSQL 18.4 isolada tem papéis distintos e 18 migrations na base inicial. Em ensaios adicionais com a API local, quatro casos de entrada sem objeto JSON explícito retornaram 201 e criaram cobranças. Texto e formulário podiam perder o desconto ou os materiais. A hipótese de venda anterior ao encerramento não se confirmou ao reter a chave de criação até a conclusão. A correção e a regressão final continuam pendentes.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`. Sem merge ou deploy.
+
+## Histórico — Fase 5, cobrança de atendimentos pronta para revisão — 01/01/2027
 
 Na `feat/appointment-billing`, após [`718197b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/718197b015f77623b8a5e621df0b164d2753a07a), a entrega do item 12 está pronta para revisão. Base `main` em `5f1c5c6`. Último commit de código e testes [`854a56b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/854a56b0cd72a21850e98b73a2479566142451b9). A alteração completa tem 4 arquivos novos e 22 modificados. Esta etapa atualiza o contexto do projeto, o roadmap, a arquitetura e o modelo de domínio.
 
@@ -395,7 +403,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ao retomar, ler AGENTS.md e este arquivo, verificar o Git e o último SHA remoto da `feat/appointment-billing`. A entrega está pronta para revisão da diferença em relação à `main`, em especial da regra de uma única venda por atendimento mesmo após cancelamento. O próximo item do roadmap é 13, Pagamentos, ainda fora desta entrega. Manter os checkpoints na branch de desenvolvimento. Não fazer merge nem deploy sem autorização específica.
+Na mesma branch, impedir a cobrança com corpo ausente, vazio ou formato incorreto, mantendo o objeto JSON vazio válido para o serviço sem adicionais. Repetir os testes com o mesmo identificador de operação e revisar o cancelamento e a concorrência.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
