@@ -2,7 +2,18 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão — Conteúdo após descompactação — 01/01/2027
+## Último checkpoint — Revisão — Instalação limpa e atualização com dados da main — 01/01/2027
+
+Na `feat/appointment-billing`, após [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8), último commit de código e testes, a verificação em cópia limpa passou com Node 24.24.0, npm 11.21.3, Prisma 7.10.1 e PostgreSQL 18.4 locais. Sem alterações de dependências. `npm ci --no-fund --no-audit --prefer-offline` instalou 863 pacotes. Passaram Prisma `format --check`, `validate` e `generate`, ESLint sem correções e com zero avisos, Prettier nos arquivos TypeScript da entrega, `tsc --noEmit --incremental false`, `npm run build` e `node --check dist/main.js`.
+
+- Passaram 565 testes unitários em 38 suítes com `npm test -- --runInBand`, em paralelo e ordem aleatória sem as configurações de banco e JWT (semente 130127), e com `npm run test:cov -- --runInBand`. Cobertura de 93,04% das linhas e 82,46% das ramificações. `npm audit --omit=dev` sem alertas. A auditoria completa saiu com código 1 pelos mesmos 11 alertas moderados de desenvolvimento.
+- Em cópia da `main` com 17 migrations, 210 E2E passaram. Na versão revisada, 235 E2E passaram em cada base já verificada, com instalação nova em Fortaleza, Katmandu com isolamento padrão `REPEATABLE READ` e atualização da main em UTC. Prisma `migrate deploy` e `migrate dev` somente na instância descartável, sem divergências.
+- A API compilada da main criou uma venda e concluiu o atendimento antes de aplicar a migration 18 em outra base. Após a atualização, `npm run start:prod` foi exercitado localmente sem acesso à conta de migrations. As três instalações, completa e com `npm ci --omit=dev` com e sem scripts, recusaram a configuração incompleta. Com as configurações válidas passaram saúde, Helmet, CORS, preflight, login, isolamento, consulta e reenvio da venda e do atendimento anteriores e cobrança sem alteração do estoque. Os pedidos inválidos deixaram a chave livre. O cancelamento repetido retornou uma única peça e preservou os R$ 24,95 da compra direta.
+- Permanecem os avisos do npm sobre a opção de proxy e do Jest sobre VM Modules. O ensaio de atualização e as repetições não entram na soma de testes distintos.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`. Sem merge ou deploy.
+
+## Histórico — Revisão — Conteúdo após descompactação — 01/01/2027
 
 Na `feat/appointment-billing`, após [`be99f65`](https://github.com/elv-moraes/SmartBusiness-AI/commit/be99f6573fc2d205df3b11da8c98e93177e64dd5), este checkpoint de código completa a validação da entrada de cobrança. Um corpo vazio enviado com gzip ou somente com a marca de ordem de bytes pode chegar ao Express como `{}` mesmo quando o fluxo HTTP recebeu bytes. O parser agora identifica essas entradas depois da descompactação sem guardar o conteúdo. Apenas o comando de cobrança exige a presença do objeto. Permanecem Helmet, CORS, o limite padrão do Express e o ValidationPipe global.
 
@@ -427,7 +438,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Validar o backend deste commit em cópia limpa, repetir as quatro configurações de PostgreSQL e a atualização com vendas e atendimentos anteriores, testar a API compilada e concluir a revisão documental e de Git.
+Concluir a rodada em paralelo após a atualização com dados, os recortes de regressão, os checksums, as permissões e a conferência do Git. Encerrar e limpar a instância local.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
