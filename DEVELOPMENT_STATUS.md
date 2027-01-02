@@ -2,6 +2,14 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Validação da main — PostgreSQL, HTTP e regressão — 01/01/2027
+
+Na `main` em [`5f1c5c6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/5f1c5c6f6e0e01932a694e015cb7343e282fa958), último commit de código, passaram **210 testes E2E em 12 suítes** tanto na instalação nova quanto na base atualizada. O total com os [523 unitários](https://github.com/elv-moraes/SmartBusiness-AI/commit/c73eb532af9d7a6f2ee402cd93523d8d02865a3c) é de **733 testes distintos**. Na `feat/suppliers`, este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. Sem deploy.
+
+- PostgreSQL 18.4 descartável, conexões locais separadas para a aplicação e as migrations. `prisma migrate deploy` somente nas bases locais, `migrate dev` em base nova, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` sem divergências. Aplicadas 17 migrations do zero em três bases. Na quarta, a versão `22509d2` passou nos 179 E2E com 16 migrations. Somente a migration de Fornecedores foi aplicada depois que a API anterior criou o produto e registrou a entrada de cinco unidades.
+- `npm run test:e2e -- --runInBand`, repetição com `--randomize --showSeed --seed=20270101`, execução com `--maxWorkers=2` e repetição com semente 130127 no banco em Katmandu, isolamento padrão `REPEATABLE READ` e processo em Fortaleza passaram com 210 testes cada. Aprovados também os recortes de Fornecedores (31 E2E e 70 unitários), Fornecedores com Clientes e isolamento (54 E2E) e Fornecedores com DTO de Clientes e alertas (147 unitários). Permanece o aviso experimental de VM Modules.
+- `npm run start:prod` apenas em processo local sem acesso à conexão de migrations. A ausência da configuração obrigatória impediu a inicialização nas três instalações. Com as configurações de teste, passaram a inicialização completa e as reduzidas com e sem scripts de instalação. Conferidos saúde, CORS, preflight, cabeçalhos, login, rotas privadas e acesso isolado de duas empresas. Produto e movimentação preservados após a atualização. O reenvio manteve cinco unidades e um único lançamento. Com 101 produtos, a segunda página trouxe o último e a remoção de 100 vínculos preservou esse item na versão 3.
+
 ## Validação da main após o PR #13 — instalação e testes unitários — 01/01/2027
 
 O GitHub integrou o [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) por squash na `main` em [`5f1c5c6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/5f1c5c6f6e0e01932a694e015cb7343e282fa958), último commit de código, com assinatura verificada pelo GitHub. O PR foi fechado como integrado. O PR alterou 29 arquivos (14 novos e 15 modificados). A árvore integrada é idêntica à do [checkpoint preventivo](https://github.com/elv-moraes/SmartBusiness-AI/commit/dbb2943ef9735c3547f1b88333ce0702ba190a50). Este registro é a única alteração na `feat/suppliers` após a integração. Sem deploy.
@@ -298,7 +306,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Em `feat/suppliers`, concluir as verificações PostgreSQL e E2E de `5f1c5c6`, incluindo a atualização de 16 para 17 migrations com histórico de estoque. Confirmar a inicialização local do build, as permissões, a documentação e a limpeza. Não fazer deploy.
+Na branch `feat/suppliers`, conferir os checksums e as permissões das quatro bases temporárias, a limpeza das empresas de teste, a documentação e as referências finais do GitHub. Encerrar o ambiente de validação e registrar a conclusão. Sem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
