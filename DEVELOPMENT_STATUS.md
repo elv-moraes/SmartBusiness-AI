@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão — Cobrança de atendimentos revisada e validada — 01/01/2027
+## Último checkpoint — Preparação do PR de cobrança de atendimentos — 01/01/2027
+
+Na `feat/appointment-billing`, após [`cfd2e1b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/cfd2e1bb4893d688ab9e3e350533e3e965268013), confirmei no GitHub a base `main` em `5f1c5c6` e a branch com 15 commits à frente, nenhum atrás e 28 arquivos na comparação. A busca pela origem e pelo destino não encontrou outro PR. O último commit de código e testes é [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8). O conteúdo de `backend` coincide com o da revisão.
+
+Passaram `git status -sb` com árvore limpa, `git diff --check main HEAD`, `git diff --exit-code 1e11dd1 HEAD -- backend` e `git fsck --no-dangling --no-reflogs`. Repeti `npm test -- --runInBand` sem credenciais externas. Passaram 565 unitários em 38 suítes. Os 235 E2E e o build foram validados na revisão anterior do mesmo código. Mantêm-se os 11 alertas moderados de desenvolvimento e a necessidade de avaliar o tempo do índice e da chave estrangeira em bases grandes.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`. Sem merge ou deploy.
+
+## Histórico — Revisão — Cobrança de atendimentos revisada e validada — 01/01/2027
 
 Na `feat/appointment-billing`, após [`945bed8`](https://github.com/elv-moraes/SmartBusiness-AI/commit/945bed8da87a4c8d3807a1cd298bd1a099a34cdf), a revisão da diferença entre a `main` (`5f1c5c6`) e a entrega inicial (`e2bd5a5`) foi concluída. Último commit de código e testes [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8). A revisão criou `backend/src/common/json-body.ts` e modificou oito arquivos, incluindo este registro. O [diff da branch](https://github.com/elv-moraes/SmartBusiness-AI/compare/main...feat/appointment-billing) inclui também o desenvolvimento original.
 
@@ -452,7 +460,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ao retomar, ler AGENTS.md e este registro e conferir o HEAD local e remoto da `feat/appointment-billing`. O item 12 da Fase 5 está revisado e pronto para avaliação do diff. Manter a branch separada e os checkpoints preventivos. O item 13, Pagamentos, permanece planejado. Não fazer merge nem deploy sem autorização específica.
+Abrir o PR de `feat/appointment-billing` para `main`, registrar o número e o link aqui e confirmar origem, destino e HEAD no GitHub. Se houver interrupção, consultar os PRs existentes antes de criar outro. Não integrar nem publicar.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
