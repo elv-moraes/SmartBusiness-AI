@@ -3,13 +3,16 @@ import { randomUUID as id } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import type { Client } from 'pg';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt-payload.interface';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { StockMovementsService } from '../src/stock-movements/stock-movements.service';
 import { createTestActor } from './support/test-actor';
 import {
+  connectTestRuntime,
   createTenantFixtures,
   type TenantFixtures,
 } from './support/tenant-fixtures';
@@ -508,5 +511,233 @@ describe('Appointment billing on PostgreSQL', () => {
       meta: { total: 0 },
     });
     await summary(1, terms.price);
+  });
+
+  it('keeps cents and debit references for all 100 materials with maximum quantities and prices', async () => {
+    const categoryId = await create('/categories', { name: 'Lote' });
+    const ids = Array.from({ length: 100 }, () => id());
+    const quantity = 2147483647;
+    await prisma.withCompanyContext(a, (tx) =>
+      tx.product.createMany({
+        data: ids.map((productId) => ({
+          companyId: a,
+          id: productId,
+          name: productId,
+          categoryId,
+          salePrice: '9999999999.99',
+        })),
+      }),
+    );
+    const stock = app.get(StockMovementsService);
+    for (const productId of ids)
+      await stock.create(actor, id(), { type: 'ENTRY', productId, quantity });
+    const completed = await complete(
+      ids.map((productId) => line(productId, quantity)),
+    );
+    const original = await ledger();
+    const key = id();
+    const first = await bill(
+      { materialProductIds: ids, discount: '0.01' },
+      key,
+    ).expect(201);
+    expect(first.body).toMatchObject({
+      items: (completed.body as { materials: object[] }).materials,
+      subtotal: '2147483646997852516392.90',
+      total: '2147483646997852516392.89',
+    });
+    const again = await bill(
+      { materialProductIds: ids.toReversed(), discount: '0.01' },
+      key,
+    ).expect(201);
+    expect(again.body).toEqual(first.body);
+    expect(await ledger()).toEqual(original);
+    await summary(1, '2147483646997852516392.89');
+  }, 20000);
+
+  describe('Database invariants under the API role', () => {
+    let db: Client;
+    beforeAll(async () => {
+      db = await connectTestRuntime();
+    });
+    afterAll(async () => {
+      await db?.end();
+    });
+
+    async function attempt(run: () => Promise<unknown>) {
+      await db.query('BEGIN');
+      try {
+        await db.query("SELECT set_config('app.company_id',$1,true)", [a]);
+        await run();
+        await db.query('SET CONSTRAINTS ALL IMMEDIATE');
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+    async function insertSale(
+      amount = terms.price,
+      customer: string | null = customerId,
+      appointment = booking,
+    ) {
+      const sale = id();
+      await db.query(
+        `INSERT INTO public.sales
+          (id,company_id,appointment_id,customer_id,created_by_user_id,idempotency_key,subtotal,discount,total)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,0,$7)`,
+        [sale, a, appointment, customer, actor.sub, id(), amount],
+      );
+      return sale;
+    }
+    const insertItem = (
+      sale: string,
+      p: string,
+      quantity = 1,
+      price = '8.05',
+    ) =>
+      db.query(
+        `INSERT INTO public.sale_items
+          (company_id,sale_id,product_id,product_name,quantity,unit_price,line_total)
+        VALUES ($1,$2,$3,'Peça',$4::int,$5::numeric,$4::int*$5::numeric)`,
+        [a, sale, p, quantity, price],
+      );
+    it('requires completion, the exact customer and the complete subtotal', async () => {
+      const failure = { code: '23514', constraint: 'appointment_sale_terms' };
+      await expect(attempt(() => insertSale())).rejects.toMatchObject(failure);
+      await complete();
+      const other = await create('/customers', { name: 'Outro' });
+      await expect(
+        attempt(() => insertSale(terms.price, other)),
+      ).rejects.toMatchObject(failure);
+      await expect(
+        attempt(() => insertSale(terms.price, null)),
+      ).rejects.toMatchObject(failure);
+      await expect(attempt(() => insertSale('39.91'))).rejects.toMatchObject(
+        failure,
+      );
+      await expect(attempt(() => insertSale('39.89'))).rejects.toMatchObject(
+        failure,
+      );
+      await summary(0, '0.00');
+    });
+
+    it('enforces the tenant FK, uniqueness even after cancellation, RLS and limited privileges', async () => {
+      const other = await createTestActor(prisma, b, 'OWNER'),
+        token = jwt.sign(other);
+      const foreign = await book(
+        other.sub,
+        await create('/customers', { name: 'Outro' }, token),
+        await create('/services', terms, token),
+        token,
+      );
+      await complete([], foreign, token);
+      const remote = identifier(
+        await post(path(foreign), {}, id(), token).expect(201),
+      );
+      await expect(
+        attempt(() => insertSale(terms.price, customerId, foreign)),
+      ).rejects.toMatchObject({
+        code: '23503',
+        constraint: 'sales_company_id_appointment_id_fkey',
+      });
+      await complete();
+      const sale = identifier(await bill().expect(201));
+      await cancel(sale).expect(201);
+      await expect(attempt(() => insertSale())).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'sales_company_id_appointment_id_key',
+      });
+      await attempt(async () => {
+        expect(
+          (
+            await db.query(
+              'SELECT id,appointment_id FROM public.sales WHERE id IN ($1,$2)',
+              [sale, remote],
+            )
+          ).rows,
+        ).toEqual([{ id: sale, appointment_id: booking }]);
+        expect(
+          (
+            await db.query(`SELECT has_table_privilege('public.sales','UPDATE,DELETE') AS mutable,
+          has_function_privilege('public.check_billed_material()','EXECUTE') AS material,
+          has_function_privilege('public.check_sale_movement()','EXECUTE') AS movement,
+          has_function_privilege('public.check_appointment_sale()','EXECUTE') AS terms`)
+          ).rows,
+        ).toEqual([
+          { mutable: false, material: false, movement: false, terms: false },
+        ]);
+      });
+    });
+
+    it('binds lines to the exact consumption and price, including with immediate constraints', async () => {
+      const p = await product(),
+        q = await product();
+      await complete([line(p, 2)]);
+      const failure = {
+        code: '23514',
+        constraint: 'billed_material_matches_usage',
+      };
+      await expect(
+        attempt(async () => insertItem(await insertSale('47.95'), p)),
+      ).rejects.toMatchObject(failure);
+      await expect(
+        attempt(async () => insertItem(await insertSale('47.95'), q)),
+      ).rejects.toMatchObject(failure);
+      await expect(
+        attempt(async () =>
+          insertItem(await insertSale('55.90'), p, 2, '8.00'),
+        ),
+      ).rejects.toMatchObject(failure);
+      await expect(
+        attempt(async () => {
+          await db.query('SET CONSTRAINTS ALL IMMEDIATE');
+          await insertItem(await insertSale(), p, 2);
+        }),
+      ).rejects.toMatchObject(failure);
+      const sale = identifier(await bill().expect(201));
+      await expect(attempt(() => insertItem(sale, p, 2))).rejects.toMatchObject(
+        failure,
+      );
+    });
+
+    it('prevents a second debit and requires bounded returns with cancellation', async () => {
+      const p = await product();
+      await complete([line(p)]);
+      const sale = identifier(
+        await bill({ materialProductIds: [p] }).expect(201),
+      );
+      const before = await ledger();
+      const movement = (type: 'SALE' | 'SALE_RETURN', quantity: number) =>
+        attempt(() =>
+          db.query(
+            `INSERT INTO public.stock_movements
+          (id,company_id,product_id,sale_id,type,quantity,previous_quantity,new_quantity,
+           idempotency_key,created_by_user_id)
+        VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8,$9)`,
+            [
+              id(),
+              a,
+              p,
+              sale,
+              type,
+              quantity,
+              type === 'SALE' ? 1 - quantity : 1 + quantity,
+              id(),
+              actor.sub,
+            ],
+          ),
+        );
+      await expect(movement('SALE', 1)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'sale_debit_matches_item',
+      });
+      await expect(movement('SALE_RETURN', 2)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'sale_return_within_debit',
+      });
+      await expect(movement('SALE_RETURN', 1)).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'sale_return_requires_cancellation',
+      });
+      expect(await ledger()).toEqual(before);
+    });
   });
 });

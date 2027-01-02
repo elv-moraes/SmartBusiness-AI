@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Concorrência, estoque e autorização por HTTP — 01/01/2027
+## Último checkpoint — Restrições do PostgreSQL e limite de materiais — 01/01/2027
+
+Na `feat/appointment-billing`, após [`64c4f53`](https://github.com/elv-moraes/SmartBusiness-AI/commit/64c4f53d25c09a3af074d8e77817361c74400965), este é o último checkpoint de código. Ampliei a suíte com quatro testes SQL usando a conta real da API e um ensaio com 100 produtos no preço e na quantidade máximos. O banco rejeitou vínculo entre empresas, venda repetida após cancelamento, divergências de cliente e subtotal, material alheio, quantidade ou preço adulterado, acréscimo posterior de item, baixa duplicada e retorno excessivo ou sem cancelamento. A soma exata com desconto foi `2147483646997852516392.89`, com a mesma identificação das 100 baixas inclusive no reenvio em ordem inversa.
+
+`npm run test:e2e -- --runInBand appointment-billing` passou nos 16 testes em PostgreSQL isolado. Prettier, ESLint com zero avisos, `tsc --noEmit --incremental false` e `git diff --check` passaram. Ainda faltam o ensaio de atualização com dados anteriores, a revisão da documentação e a regressão integral.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/test/appointment-billing.e2e-spec.ts`. Sem merge ou deploy.
+
+## Histórico — Concorrência, estoque e autorização por HTTP — 01/01/2027
 
 Na `feat/appointment-billing`, após [`64205e9`](https://github.com/elv-moraes/SmartBusiness-AI/commit/64205e9429a282f1e0910d0dbc76c306d8e3a617), este é o último checkpoint de código. A nova suíte usa a API real com duas empresas temporárias. Confere o valor histórico após desativação do serviço e cliente, escolha e preço das peças, saldo já zerado, devolução parcial, indicadores, filtros, reenvio após cancelamento e restrições de acesso com o token anterior. Também reproduz a corrida entre conclusão e cobrança, chaves diferentes para um atendimento e conflito com venda direta.
 
@@ -356,7 +364,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Validar via SQL com smartbusiness_app o vínculo composto, os valores e o limite de materiais, o bloqueio de uma segunda baixa e os limites de retorno no cancelamento.
+Ensaiar o upgrade da main com venda e atendimento anteriores à migration 18. Atualizar o contrato de Vendas, as garantias do banco e a documentação da Fase 5.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
