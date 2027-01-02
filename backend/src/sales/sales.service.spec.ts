@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   NotFoundException,
   UnauthorizedException,
   ForbiddenException,
@@ -19,6 +20,8 @@ describe('Sales transactions', () => {
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    appointment: { findFirstOrThrow: jest.fn() },
+    stockMovement: { findMany: jest.fn() },
     saleItem: { createMany: jest.fn() },
   };
   const withCompanyContext = jest.fn();
@@ -113,6 +116,176 @@ describe('Sales transactions', () => {
     expect(withCompanyContext).toHaveBeenCalledTimes(1);
     expect(tx.saleItem.createMany).not.toHaveBeenCalled();
     expect(stock.recordSaleMovements).not.toHaveBeenCalled();
+  });
+  describe('new sales and idempotent retries', () => {
+    const booking = {
+      customerId: 'client',
+      status: 'COMPLETED',
+      price: '10.50',
+    };
+    const stored = {
+      id: 'sale',
+      customerId: 'client',
+      appointmentId: 'slot',
+      subtotal: 14.5,
+      discount: 0,
+      total: 14.5,
+      items: [
+        {
+          productId: 'a',
+          quantity: 2,
+          unitPrice: 2,
+          lineTotal: 4,
+          movements: [],
+        },
+      ],
+    };
+    const dto = { materialProductIds: ['A'] };
+    const charge = () => service.billAppointment(actor, 'SLOT', 'key', dto);
+    function lock(rows: unknown[]) {
+      tx.$queryRaw
+        .mockResolvedValueOnce([{ id: actor.sub, role: 'OWNER' }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(rows);
+    }
+    beforeEach(() => {
+      tx.appointment.findFirstOrThrow.mockResolvedValue({
+        price: 10.5,
+        serviceName: 'Revisão',
+        durationMinutes: 30,
+        movements: [
+          { productId: 'b', id: 'other' },
+          { productId: 'a', id: 'debit' },
+        ],
+      });
+    });
+    it.each([
+      [[], NotFoundException],
+      [[{ ...booking, status: 'SCHEDULED' }], ConflictException],
+      [[{ ...booking, status: 'CANCELLED' }], ConflictException],
+    ] as const)(
+      'stops before reading stock for an ineligible appointment %#',
+      async (rows, exception) => {
+        lock([...rows]);
+        await expect(charge()).rejects.toThrow(exception);
+        expect(tx.stockMovement.findMany).not.toHaveBeenCalled();
+        expect(tx.sale.create).not.toHaveBeenCalled();
+      },
+    );
+    it('checks the linked sale after the appointment lock and before product lookups', async () => {
+      lock([booking]);
+      tx.sale.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'billed' });
+      await expect(charge()).rejects.toThrow(ConflictException);
+      expect(tx.sale.findFirst).toHaveBeenLastCalledWith({
+        where: { companyId: 'tenant', appointmentId: 'slot' },
+        select: { id: true },
+      });
+      expect(tx.$queryRaw.mock.invocationCallOrder[2]).toBeLessThan(
+        tx.sale.findFirst.mock.invocationCallOrder[1],
+      );
+      expect(tx.stockMovement.findMany).not.toHaveBeenCalled();
+    });
+    it('does not price an unrelated material', async () => {
+      lock([booking]);
+      tx.stockMovement.findMany.mockResolvedValue([]);
+      await expect(charge()).rejects.toThrow(BadRequestException);
+      expect(tx.stockMovement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            companyId: 'tenant',
+            appointmentId: 'slot',
+            type: 'SERVICE_USAGE',
+            productId: { in: ['a'] },
+          },
+        }),
+      );
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
+      expect(tx.sale.create).not.toHaveBeenCalled();
+    });
+    it('stores the full debit as one item and reuses its ID without touching stock', async () => {
+      lock([booking]);
+      tx.$queryRaw.mockResolvedValueOnce([
+        { id: 'a', name: 'Peça', price: '2.00', active: true },
+      ]);
+      tx.stockMovement.findMany.mockResolvedValue([
+        { productId: 'a', quantity: 2 },
+      ]);
+      tx.sale.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(stored);
+      tx.sale.create.mockResolvedValue({ id: 'sale' });
+      await expect(charge()).resolves.toMatchObject({
+        total: '14.50',
+        service: { price: '10.50' },
+        items: [{ productId: 'a', quantity: 2, movementId: 'debit' }],
+      });
+      expect(tx.saleItem.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            companyId: 'tenant',
+            saleId: 'sale',
+            productId: 'a',
+            productName: 'Peça',
+            quantity: 2,
+            unitPrice: '2.00',
+            lineTotal: '4.00',
+          },
+        ],
+      });
+      expect(stock.recordSaleMovements).not.toHaveBeenCalled();
+    });
+    it('recognizes only the same service selection and never prices it again', async () => {
+      tx.sale.findFirst.mockResolvedValue(stored);
+      await expect(charge()).resolves.toMatchObject({ id: 'sale' });
+      for (const changes of [
+        { materialProductIds: [] },
+        { materialProductIds: ['b'] },
+        { ...dto, discount: '1.00' },
+      ]) {
+        await expect(
+          service.billAppointment(actor, 'slot', 'key', changes),
+        ).rejects.toThrow(ConflictException);
+      }
+      await expect(
+        service.create(actor, 'key', {
+          customerId: 'client',
+          items: stored.items,
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(tx.stockMovement.findMany).not.toHaveBeenCalled();
+      expect(tx.sale.create).not.toHaveBeenCalled();
+    });
+    it('keeps original direct sale replays independent of current customer activation', async () => {
+      tx.sale.findFirst.mockResolvedValue({ ...stored, appointmentId: null });
+      const items = [{ productId: 'a', quantity: 2 }];
+      await expect(
+        service.create(actor, 'key', { customerId: 'client', items }),
+      ).resolves.toMatchObject({ id: 'sale' });
+      await expect(service.create(actor, 'key', { items })).rejects.toThrow(
+        ConflictException,
+      );
+      expect(tx.appointment.findFirstOrThrow).not.toHaveBeenCalled();
+      expect(tx.sale.create).not.toHaveBeenCalled();
+    });
+    it.each([
+      [[], NotFoundException],
+      [[{ active: false }], ConflictException],
+    ] as const)(
+      'still requires a visible active customer for new direct sales %#',
+      async (rows, exception) => {
+        lock([...rows]);
+        await expect(
+          service.create(actor, 'key', {
+            customerId: 'client',
+            items: [{ productId: 'a', quantity: 2 }],
+          }),
+        ).rejects.toThrow(exception);
+        expect(tx.sale.create).not.toHaveBeenCalled();
+      },
+    );
   });
   it('checks current permissions before cancellation or replay', async () => {
     tx.$queryRaw.mockResolvedValueOnce([{ id: actor.sub, role: 'EMPLOYEE' }]);

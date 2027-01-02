@@ -2,7 +2,18 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Restrições do PostgreSQL e limite de materiais — 01/01/2027
+## Último checkpoint — Compatibilidade com a main, regressão e reenvios — 01/01/2027
+
+Na `feat/appointment-billing`, após [`b382994`](https://github.com/elv-moraes/SmartBusiness-AI/commit/b382994ed810cc7dea59a3d726539cdcb14b7c2b), acrescentei dez testes unitários no último checkpoint de código para a ordem das travas, rejeição antecipada de dados incompatíveis, associação da baixa e idempotência dos dois tipos de venda. Prettier, ESLint sem avisos, `tsc --noEmit --incremental false`, `git diff --check` e `npm test -- --runInBand sales` passaram, com 94 testes em 4 suítes.
+
+- Em uma cópia limpa de `b382994`, `npm ci --no-fund --no-audit --prefer-offline` instalou 863 pacotes. Prisma Client, `prisma validate`, `prisma format --check`, ESLint completo sem correção, Prettier nos arquivos alterados, TypeScript, `npm run build` e `node --check dist/main.js` passaram. Os 549 unitários dessa cópia passaram também com cobertura. Os dez casos adicionais serão incluídos na contagem final.
+- Em base isolada com 17 migrations, a API da `main` criou uma venda de R$ 24,95 e concluiu um atendimento usando as duas peças restantes. A migration 18 passou com esses dados. A API atualizada preservou o comprovante e os reenvios antigos. Cobrar R$ 199,90 manteve o saldo zero e o histórico de estoque. O cliente totalizou R$ 224,85. Cancelar a cobrança e devolver uma peça deixou uma unidade e R$ 24,95 em compras válidas.
+- `npm run test:e2e` passou nos 226 testes de 13 suítes em cada uma das quatro bases locais de `b382994`. Execução sequencial limpa, dois workers após a atualização com dados (semente 1305), Katmandu com isolamento padrão `REPEATABLE READ` (20270101) e UTC (1801). O ensaio temporário de atualização e as repetições não entram na soma.
+- `npm audit --omit=dev` passou sem alertas. `npm audit` saiu com código 1 e 11 alertas moderados de desenvolvimento na cadeia de ferramentas de teste e build. Nenhuma dependência mudou. Permanecem os avisos de VM Modules no Jest e da opção de proxy no npm.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/src/sales/sales.service.spec.ts`. Sem merge ou deploy.
+
+## Histórico — Restrições do PostgreSQL e limite de materiais — 01/01/2027
 
 Na `feat/appointment-billing`, após [`64c4f53`](https://github.com/elv-moraes/SmartBusiness-AI/commit/64c4f53d25c09a3af074d8e77817361c74400965), este é o último checkpoint de código. Ampliei a suíte com quatro testes SQL usando a conta real da API e um ensaio com 100 produtos no preço e na quantidade máximos. O banco rejeitou vínculo entre empresas, venda repetida após cancelamento, divergências de cliente e subtotal, material alheio, quantidade ou preço adulterado, acréscimo posterior de item, baixa duplicada e retorno excessivo ou sem cancelamento. A soma exata com desconto foi `2147483646997852516392.89`, com a mesma identificação das 100 baixas inclusive no reenvio em ordem inversa.
 
@@ -364,7 +375,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ensaiar o upgrade da main com venda e atendimento anteriores à migration 18. Atualizar o contrato de Vendas, as garantias do banco e a documentação da Fase 5.
+Atualizar as especificações, o roadmap e os registros de arquitetura e banco. Revalidar a versão final em cópia limpa, conferir as bases e registrar o fechamento na branch.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
