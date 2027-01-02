@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -56,6 +57,13 @@ export class SalesController {
     @Headers('idempotency-key') key: string | undefined,
     @Body() dto: BillAppointmentDto,
   ) {
+    // All fields are optional. An empty or unparsed body can become an
+    // empty DTO, which is also a valid command to charge the full service.
+    if (!req.is('application/json') || !req.readableDidRead) {
+      throw new BadRequestException(
+        'Envie um objeto JSON. Para cobrar apenas o serviço, envie {}.',
+      );
+    }
     return this.sales.billAppointment(
       req.user,
       appointmentId,

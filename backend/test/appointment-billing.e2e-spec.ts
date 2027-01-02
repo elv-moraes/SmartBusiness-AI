@@ -162,6 +162,42 @@ describe('Appointment billing on PostgreSQL', () => {
     await app?.close();
   });
 
+  it.each(['absent', 'empty JSON', 'empty chunks', 'text', 'form'])(
+    'requires an explicit JSON object instead of silently charging the default for %s input',
+    async (kind) => {
+      await complete();
+      const key = id();
+      const input = api()
+        .post(path())
+        .auth(owner, bearer)
+        .set('Idempotency-Key', key);
+      if (kind === 'empty JSON') input.type('json').send('');
+      if (kind === 'empty chunks') {
+        input.type('json').set('Transfer-Encoding', 'chunked');
+        input.write('');
+      }
+      if (kind === 'text') input.type('text').send('{"discount":"1.00"}');
+      if (kind === 'form') input.type('form').send({ discount: '1.00' });
+      await input.expect(400);
+      await summary(0, '0.00');
+      const result = await bill({ discount: '1.00' }, key).expect(201);
+      expect(result.body).toMatchObject({ total: '38.90' });
+    },
+  );
+
+  it('accepts an explicit service-only object over chunked JSON', async () => {
+    await complete();
+    const input = api()
+      .post(path())
+      .auth(owner, bearer)
+      .type('json')
+      .set('Transfer-Encoding', 'chunked')
+      .set('Idempotency-Key', id());
+    input.write('{}');
+    await input.expect(201);
+    await summary(1, terms.price);
+  });
+
   it('uses the original service alone and counts the discounted sale once, even after deactivation', async () => {
     await complete();
     await summary(0, '0.00');

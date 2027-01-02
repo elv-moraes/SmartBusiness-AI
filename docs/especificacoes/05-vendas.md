@@ -41,7 +41,7 @@ O POST responde com 201 e o mesmo detalhe do GET individual. A resposta contém 
 ## Cobrar um atendimento concluído
 
 1. Abra `GET /appointments/:id`. Confirme que a situação é `COMPLETED` e confira a lista `materials`.
-2. Envie `POST /sales/appointments/:appointmentId` com o UUID v4 do atendimento no caminho e uma `Idempotency-Key`. Use `{}` para cobrar somente o preço combinado do serviço. Se houver peças cobradas à parte, selecione os respectivos `productId` conforme o exemplo.
+2. Envie `POST /sales/appointments/:appointmentId` com o UUID v4 do atendimento no caminho e uma `Idempotency-Key`. Envie `Content-Type: application/json` e um objeto no corpo. Use `{}` para cobrar somente o preço combinado do serviço. A API recusa pedidos sem corpo ou em outro formato. Se houver peças cobradas à parte, selecione os respectivos `productId` conforme o exemplo.
 3. Guarde o `id` da venda. Para localizar a cobrança a partir do atendimento, consulte `GET /sales?appointmentId=<uuid>`. A consulta inclui vendas canceladas por padrão.
 
 ```json

@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão técnica iniciada com reprodução em ambiente isolado — 01/01/2027
+## Último checkpoint — Revisão — Entrada explícita para cobrar — 01/01/2027
+
+Na `feat/appointment-billing`, após [`f2d798c`](https://github.com/elv-moraes/SmartBusiness-AI/commit/f2d798c914f9ed5c8db4737b1c15dd4da1e6820a), este é o checkpoint de código que impede o registro involuntário de uma cobrança com os valores padrão. O controller exige entrada JSON com dados recebidos, além do DTO e da chave. Um objeto `{}` continua permitindo cobrar o serviço sem materiais. A suíte confirma 400 para corpo ausente, vazio (normal e em blocos), texto e formulário. Cada recusa conserva o resumo do cliente e permite usar a mesma chave na requisição válida.
+
+`prisma format --check`, `validate`, `generate`, Prettier, ESLint com zero avisos nos arquivos da etapa, `tsc --noEmit --incremental false` e `git diff --check` passaram. `npm test -- --runInBand sales` passou nos 95 unitários e `npm run test:e2e -- --runInBand 'sales|appointment-billing'` passou nos 53 testes em PostgreSQL isolado. Na cópia anterior, um cancelamento com substituto Unicode isolado gerou 201 com texto diferente e o mesmo pedido repetido retornou 409.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`, `backend/src/sales/sales.controller.ts`, `backend/src/sales/sales.controller.spec.ts`, `backend/test/appointment-billing.e2e-spec.ts`, `docs/especificacoes/05-vendas.md`. Sem merge ou deploy.
+
+## Histórico — Revisão técnica iniciada com reprodução em ambiente isolado — 01/01/2027
 
 Na `feat/appointment-billing`, após [`e2bd5a5`](https://github.com/elv-moraes/SmartBusiness-AI/commit/e2bd5a555e41cb6cd48bd04b48d8f00eceace766), o Git local estava limpo e o GitHub confirmou o mesmo HEAD. A base continua em `5f1c5c6` e o último commit de código e testes era `854a56b`. A entrega em revisão tem 26 arquivos. Conferi `git status -sb`, `git log`, `git diff --check main HEAD`, o contexto de AGENTS.md e o histórico. Preservei a regra de uma cobrança por atendimento, inclusive após cancelamento.
 
@@ -403,7 +411,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na mesma branch, impedir a cobrança com corpo ausente, vazio ou formato incorreto, mantendo o objeto JSON vazio válido para o serviço sem adicionais. Repetir os testes com o mesmo identificador de operação e revisar o cancelamento e a concorrência.
+Corrigir a validação do motivo de cancelamento antes de gravar devoluções. Provar que a recusa não altera saldo, venda ou chave e que caracteres Unicode válidos preservam o reenvio. Reexaminar os formatos de entrada e as travas antes da regressão integral.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

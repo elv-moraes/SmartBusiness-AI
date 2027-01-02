@@ -14,8 +14,10 @@ describe('SalesController', () => {
   };
   const controller = new SalesController(service as unknown as SalesService);
   const req = {
+    is: () => 'application/json',
+    readableDidRead: true,
     user: { companyId: 'company', sub: 'actor', role: 'OWNER' },
-  } as AuthenticatedRequest;
+  } as unknown as AuthenticatedRequest;
   const create = { items: [{ productId: 'product', quantity: 2 }] };
   const cancel = { reason: 'Duplicidade', returnedItems: [] };
   beforeEach(() => jest.clearAllMocks());
@@ -34,6 +36,13 @@ describe('SalesController', () => {
       'key',
       { discount: '0.10' },
     );
+  });
+  it('never maps a missing body to a default bill', () => {
+    const empty = { ...req, readableDidRead: false } as AuthenticatedRequest;
+    expect(() =>
+      controller.billAppointment(empty, 'booking', 'key', {}),
+    ).toThrow(BadRequestException);
+    expect(service.billAppointment).not.toHaveBeenCalled();
   });
   it('passes the authenticated company and author on both commands', () => {
     void controller.create(req, 'order', create);
