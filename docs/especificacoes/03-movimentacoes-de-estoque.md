@@ -89,3 +89,5 @@ Uma devolução já registrada no cancelamento não deve ser lançada novamente 
 ## Consumo em atendimentos
 
 O filtro `type=SERVICE_USAGE` consulta as saídas geradas exclusivamente na [conclusão de um atendimento](07-servicos-e-agenda.md). A gestão também recebe o `appointmentId` nessas movimentações. Funcionários podem consultar a movimentação sem o vínculo com a agenda. As consultas de lista e detalhe usam `Cache-Control: private, no-store` e revalidam o perfil antes de exibir o vínculo, inclusive após uma mudança de cargo. O POST manual rejeita esse tipo e o campo `appointmentId`.
+
+A [cobrança de atendimento](05-vendas.md) reutiliza a movimentação `SERVICE_USAGE` sem alterar seu saldo ou seu vínculo com a Agenda. Se o cliente devolver unidades de uma peça cobrada à parte ao cancelar a venda, `SALE_RETURN` aponta para o item da venda. O comprovante conserva o identificador da baixa original e o do retorno.

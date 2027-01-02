@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Compatibilidade com a main, regressão e reenvios — 01/01/2027
+## Último checkpoint — Contrato da API e validação integral — 01/01/2027
+
+Na `feat/appointment-billing`, após [`854a56b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/854a56b0cd72a21850e98b73a2479566142451b9), último commit de código, documentei o fluxo da Agenda até o comprovante, os materiais opcionais, os indicadores do cliente e as regras de cancelamento e de integridade no PostgreSQL. Conferidos 41 links relativos e 11 exemplos JSON em sete arquivos Markdown incluindo o registro. `git diff --check main` passou.
+
+**785 testes distintos passaram na cópia limpa de `854a56b`**, incluindo 559 unitários em 38 suítes e 226 E2E em 13 suítes. Foram executados `npm ci --no-fund --no-audit --prefer-offline`, Prisma `format --check`, `validate` e `generate`, ESLint completo com zero avisos e sem correção, Prettier nos TypeScript alterados, `tsc --noEmit --incremental false`, `npm run build` com verificação de sintaxe, `npm test -- --runInBand`, `npm run test:cov -- --runInBand` e `npm run test:e2e -- --runInBand`. Cobertura unitária de 93,32% das linhas e 82,77% das ramificações. As quatro bases passaram em `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` com 18 migrations. Os avisos de desenvolvimento permanecem.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `docs/especificacoes/05-vendas.md`, `docs/especificacoes/06-clientes.md`, `docs/especificacoes/07-servicos-e-agenda.md`, `docs/especificacoes/03-movimentacoes-de-estoque.md`, `docs/banco-de-dados/06-rls-vendas.md`, `docs/banco-de-dados/07-rls-clientes.md`. Sem merge ou deploy.
+
+## Histórico — Compatibilidade com a main, regressão e reenvios — 01/01/2027
 
 Na `feat/appointment-billing`, após [`b382994`](https://github.com/elv-moraes/SmartBusiness-AI/commit/b382994ed810cc7dea59a3d726539cdcb14b7c2b), acrescentei dez testes unitários no último checkpoint de código para a ordem das travas, rejeição antecipada de dados incompatíveis, associação da baixa e idempotência dos dois tipos de venda. Prettier, ESLint sem avisos, `tsc --noEmit --incremental false`, `git diff --check` e `npm test -- --runInBand sales` passaram, com 94 testes em 4 suítes.
 
@@ -375,7 +383,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Atualizar as especificações, o roadmap e os registros de arquitetura e banco. Revalidar a versão final em cópia limpa, conferir as bases e registrar o fechamento na branch.
+Atualizar README, arquitetura, modelo, roadmap e contexto de AGENTS.md. Revisar as proteções do banco, os arquivos e o estado remoto antes do encerramento.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
