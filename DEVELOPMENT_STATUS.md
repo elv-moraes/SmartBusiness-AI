@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Preparação do PR de cobrança de atendimentos — 01/01/2027
+## Último checkpoint — PR #14 aberto para revisão — 01/01/2027
+
+Na `feat/appointment-billing`, após [`0631027`](https://github.com/elv-moraes/SmartBusiness-AI/commit/0631027a1a4745688bef3f75ac413a548d4aee45), abri o [PR #14 — Cobrança de serviços vinculada aos atendimentos concluídos](https://github.com/elv-moraes/SmartBusiness-AI/pull/14) para a `main` em `5f1c5c6`. O GitHub confirmou a origem `feat/appointment-billing`, o destino `main`, os 28 arquivos da entrega e a descrição. O PR está aberto para revisão, sem conflitos na conferência inicial e com integração automática desativada. Este registro entra no próprio PR.
+
+O último commit de código e testes permanece [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8). `git diff --name-only 1e11dd1 HEAD` mostrou apenas este arquivo. `git diff --check main HEAD` passou. O GitHub não listou execuções de Actions para o push ou a abertura no SHA inicial. As validações foram locais. Dos 800 testes distintos aprovados na revisão, os 565 unitários foram repetidos antes da abertura. Os 235 E2E e o build não foram repetidos nesta etapa documental. Persistem os 11 alertas moderados das ferramentas de desenvolvimento e a necessidade de avaliar o tempo da migration em bases grandes.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`. Sem merge ou deploy.
+
+## Histórico — Preparação do PR de cobrança de atendimentos — 01/01/2027
 
 Na `feat/appointment-billing`, após [`cfd2e1b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/cfd2e1bb4893d688ab9e3e350533e3e965268013), confirmei no GitHub a base `main` em `5f1c5c6` e a branch com 15 commits à frente, nenhum atrás e 28 arquivos na comparação. A busca pela origem e pelo destino não encontrou outro PR. O último commit de código e testes é [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8). O conteúdo de `backend` coincide com o da revisão.
 
@@ -460,7 +468,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Abrir o PR de `feat/appointment-billing` para `main`, registrar o número e o link aqui e confirmar origem, destino e HEAD no GitHub. Se houver interrupção, consultar os PRs existentes antes de criar outro. Não integrar nem publicar.
+Ao retomar, ler AGENTS.md e este registro, conferir o último SHA da branch no GitHub e consultar revisões e verificações do [PR #14](https://github.com/elv-moraes/SmartBusiness-AI/pull/14). Manter os checkpoints na `feat/appointment-billing` e aguardar autorização explícita para integrar ou publicar.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
