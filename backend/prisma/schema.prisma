@@ -207,6 +207,7 @@ model Sale {
   id              String   @id @default(uuid()) @db.Uuid
   companyId       String   @map("company_id") @db.Uuid
   customerId      String?  @map("customer_id") @db.Uuid
+  appointmentId   String?  @map("appointment_id") @db.Uuid
   createdByUserId String   @map("created_by_user_id") @db.Uuid
   idempotencyKey  String   @map("idempotency_key") @db.VarChar(128)
   subtotal        Decimal  @db.Decimal(24, 2)
@@ -216,11 +217,13 @@ model Sale {
 
   company      Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   customer     Customer?         @relation(fields: [companyId, customerId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  appointment  Appointment?      @relation(fields: [companyId, appointmentId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
   items        SaleItem[]
   cancellation SaleCancellation?
 
   @@unique([companyId, id])
   @@unique([companyId, idempotencyKey])
+  @@unique([companyId, appointmentId])
   @@index([companyId, createdAt, id])
   @@index([companyId, customerId, createdAt, id])
   @@map("sales")
@@ -305,6 +308,7 @@ model Appointment {
   professional User            @relation(fields: [companyId, professionalId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
   service      Service         @relation(fields: [companyId, serviceId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
   movements    StockMovement[]
+  sale         Sale?
 
   @@unique([companyId, id])
   @@unique([companyId, idempotencyKey])

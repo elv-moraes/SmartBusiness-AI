@@ -110,6 +110,6 @@ A chave de idempotência tem de 1 a 128 caracteres ASCII visíveis, sem espaços
 
 Ao receber 409, consulte a agenda, o estoque ou o cadastro antes de tentar novamente. Não gere uma nova chave para repetir um pedido de resultado incerto.
 
-## Limite desta entrega
+## Cobrança após a conclusão
 
-O identificador do atendimento e os identificadores das movimentações são as referências para a futura cobrança. A conclusão não cria venda, título ou pagamento. Registrar manualmente a mesma peça como venda direta causaria uma segunda baixa. A integração financeira deverá reutilizar o consumo já registrado. Consulte as [garantias no banco](../banco-de-dados/08-rls-servicos-agenda.md).
+A conclusão registra o consumo e mantém a cobrança separada. Depois de concluir, use [`POST /sales/appointments/:appointmentId`](05-vendas.md) para cobrar o serviço. Informe em `materialProductIds` apenas os produtos cobrados à parte. O comprovante reutiliza os `movementId` de `materials`. Registrar as mesmas peças em uma venda direta independente causaria outra baixa. Consulte a venda por `GET /sales?appointmentId=<uuid>` e as [garantias no banco](../banco-de-dados/08-rls-servicos-agenda.md).

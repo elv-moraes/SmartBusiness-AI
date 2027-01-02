@@ -34,6 +34,23 @@ describe('Sale pricing', () => {
       amounts: { subtotal: '2.40', discount: '0.05', total: '2.35' },
     });
   });
+  it('prices a service without requiring any product or stock entry', () => {
+    expect(priceSale([], [], 99n, 3990n)).toEqual({
+      items: [],
+      amounts: { subtotal: '39.90', discount: '0.99', total: '38.91' },
+    });
+    expect(priceSale([], [], 0n, 0n).amounts.total).toBe('0.00');
+  });
+  it('applies one fixed discount to the service plus selected materials', () => {
+    expect(priceSale(lines, products, 4000n, 3990n).amounts).toEqual({
+      subtotal: '42.30',
+      discount: '40.00',
+      total: '2.30',
+    });
+    expect(() => priceSale(lines, products, 4231n, 3990n)).toThrow(
+      BadRequestException,
+    );
+  });
   it('keeps every cent at the maximum price and 32-bit quantity', () => {
     const sum = priceSale(
       [{ productId: 'a', quantity: 2147483647 }],

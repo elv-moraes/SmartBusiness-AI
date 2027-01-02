@@ -47,7 +47,7 @@ Para desativar um cadastro que está na primeira versão, envie ao `PATCH` o seg
 { "version": 1, "isActive": false }
 ```
 
-A desativação impede novas vendas vinculadas. Ela preserva as compras, a consulta, os reenvios válidos e os cancelamentos. Para reativar, informe `true` com a versão atual. Não há exclusão física pela API.
+A desativação impede novas vendas diretas vinculadas. A cobrança de um atendimento já concluído preserva o cliente da reserva, inclusive após a desativação. Ela preserva as compras, a consulta, os reenvios válidos e os cancelamentos. Para reativar, informe `true` com a versão atual. Não há exclusão física pela API.
 
 ## Localizar um cliente
 
@@ -61,7 +61,7 @@ Para associar uma compra, inclua `customerId` com o UUID v4 de um cliente ativo 
 
 Consulte `GET /sales?customerId=<uuid>` para ver o histórico paginado. É possível combinar o filtro com produto, período e situação. A listagem inclui cancelamentos por padrão. Use `status=COMPLETED` para conferir as compras que entram no resumo. O filtro retorna uma página vazia para um identificador válido sem vendas visíveis.
 
-`GET /customers/:id` inclui `purchaseSummary` para todo o histórico de vendas concluídas. Compras canceladas saem de todos os cálculos, inclusive quando o produto não voltou ao estoque.
+`GET /customers/:id` inclui `purchaseSummary` para todo o histórico de vendas concluídas. O serviço entra uma única vez, pelo total da venda com os materiais cobrados e o desconto. Concluir o atendimento sozinho não altera o resumo. Compras canceladas saem de todos os cálculos, inclusive quando o produto não voltou ao estoque.
 
 | Campo | Cálculo |
 | --- | --- |
@@ -81,6 +81,6 @@ Se um cliente fez três compras e a última ocorreu dez dias após a primeira, o
 | 401 | Sessão inválida ou conta inativa na empresa |
 | 403 | Perfil sem acesso ao cadastro ou ao filtro por cliente |
 | 404 | Cliente inexistente ou de outra empresa na consulta individual, edição ou criação de venda |
-| 409 | Versão desatualizada, nova venda para cliente inativo ou reenvio de venda com outro vínculo |
+| 409 | Versão desatualizada, nova venda direta para cliente inativo ou reenvio de venda com outro vínculo |
 
 Em caso de conflito de versão, recarregue o cadastro e confira as alterações antes de reenviar. Consulte o [histórico de atendimentos](07-servicos-e-agenda.md) em `GET /appointments?customerId=<uuid>`. Pagamentos e avisos automáticos de inatividade ficam para etapas futuras. Consulte também [isolamento de Clientes](../banco-de-dados/07-rls-clientes.md).

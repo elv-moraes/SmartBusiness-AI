@@ -15,10 +15,12 @@ import {
 } from '../prisma/prisma.service';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
 import type {
+  BillAppointmentDto,
   CancelSaleDto,
   CreateSaleDto,
   ListSalesDto,
 } from './dto/sale.dto';
+import { matchesOrder, resolveOrder, type SaleOrder } from './sale-order';
 import { cents, type LockedProduct, priceSale } from './sale-pricing';
 
 function details(companyId: string) {
@@ -36,15 +38,43 @@ function details(companyId: string) {
     },
   } satisfies Prisma.SaleInclude;
 }
-type Receipt = Prisma.SaleGetPayload<{ include: ReturnType<typeof details> }>;
+// Keep the second relation tree off direct sales and avoid concurrent
+// queries on the same pg transaction when loading material movements.
+function billedService(
+  tx: PrismaTransactionClient,
+  companyId: string,
+  id: string,
+) {
+  return tx.appointment.findFirstOrThrow({
+    where: { companyId, id, status: 'COMPLETED' },
+    select: {
+      serviceName: true,
+      price: true,
+      durationMinutes: true,
+      movements: {
+        where: { companyId, type: 'SERVICE_USAGE' },
+        select: { id: true, productId: true },
+      },
+    },
+  });
+}
+
+type Receipt = Prisma.SaleGetPayload<{
+  include: ReturnType<typeof details>;
+}> & {
+  appointment: Awaited<ReturnType<typeof billedService>> | null;
+};
 
 function summary(
   sale: Sale & { cancellation: { saleId: string } | null },
-  showCustomer: boolean,
+  showLinks: boolean,
 ) {
   return {
     id: sale.id,
-    ...(showCustomer && sale.customerId ? { customerId: sale.customerId } : {}),
+    ...(showLinks && sale.customerId ? { customerId: sale.customerId } : {}),
+    ...(showLinks && sale.appointmentId
+      ? { appointmentId: sale.appointmentId }
+      : {}),
     createdAt: sale.createdAt,
     createdByUserId: sale.createdByUserId,
     status: sale.cancellation ? 'CANCELLED' : 'COMPLETED',
@@ -54,10 +84,21 @@ function summary(
   };
 }
 
-function receipt(sale: Receipt, showCustomer: boolean) {
+function receipt(sale: Receipt, showLinks: boolean) {
   const cancel = sale.cancellation;
+  const service = sale.appointment;
+  const usage = new Map(service?.movements.map((m) => [m.productId, m.id]));
   return {
-    ...summary(sale, showCustomer),
+    ...summary(sale, showLinks),
+    ...(service
+      ? {
+          service: {
+            name: service.serviceName,
+            price: service.price.toFixed(2),
+            durationMinutes: service.durationMinutes,
+          },
+        }
+      : {}),
     items: sale.items.map((item) => {
       const outgoing = item.movements.find((m) => m.type === 'SALE');
       const returned = item.movements.find((m) => m.type === 'SALE_RETURN');
@@ -67,7 +108,7 @@ function receipt(sale: Receipt, showCustomer: boolean) {
         quantity: item.quantity,
         unitPrice: item.unitPrice.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),
-        movementId: outgoing?.id,
+        movementId: outgoing?.id ?? usage.get(item.productId),
         returnedQuantity: returned?.quantity ?? 0,
         returnMovementId: returned?.id ?? null,
       };
@@ -90,9 +131,30 @@ export class SalesService {
   ) {}
 
   create(actor: JwtPayload, key: string, dto: CreateSaleDto) {
-    const lines = normalizedLines(dto.items);
-    const discount = cents(dto.discount ?? '0');
-    const customerId = dto.customerId?.toLowerCase() ?? null;
+    return this.checkout(actor, key, {
+      appointmentId: null,
+      customerId: dto.customerId?.toLowerCase() ?? null,
+      lines: normalizedLines(dto.items),
+      discount: cents(dto.discount ?? '0'),
+    });
+  }
+
+  billAppointment(
+    actor: JwtPayload,
+    appointmentId: string,
+    key: string,
+    dto: BillAppointmentDto,
+  ) {
+    return this.checkout(actor, key, {
+      appointmentId: appointmentId.toLowerCase(),
+      materialProductIds: (dto.materialProductIds ?? [])
+        .map((id) => id.toLowerCase())
+        .sort(),
+      discount: cents(dto.discount ?? '0'),
+    });
+  }
+
+  private checkout(actor: JwtPayload, key: string, order: SaleOrder) {
     return withActor(
       this.prisma,
       actor,
@@ -107,11 +169,7 @@ export class SalesService {
           // The nested reads in a replay must see a consistent cancellation and its movements.
           await this.lock(tx, companyId, 'sale', existing.id);
           const previous = await this.requireSale(tx, companyId, existing.id);
-          if (
-            previous.customerId !== customerId ||
-            !sameLines(lines, previous.items) ||
-            cents(previous.discount.toFixed(2)) !== discount
-          ) {
+          if (!matchesOrder(order, previous)) {
             throw new ConflictException(
               'Idempotency-Key já utilizada com outro comando.',
             );
@@ -119,49 +177,57 @@ export class SalesService {
           return receipt(previous, true);
         }
 
-        // Only new sales require an active customer. Serialize deactivation
-        // with checkout before taking any product locks.
-        if (customerId) {
-          const [customer] = await tx.$queryRaw<{ active: boolean }[]>`
-            SELECT is_active AS active FROM public.customers
-            WHERE company_id = ${companyId}::uuid AND id = ${customerId}::uuid
-            FOR SHARE
-          `;
-          if (!customer) throw new NotFoundException('Cliente não encontrado.');
-          if (!customer.active) throw new ConflictException('Cliente inativo.');
-        }
-
+        const { customerId, lines, servicePrice } = await resolveOrder(
+          tx,
+          companyId,
+          order,
+        );
         // Freeze the price, name and active flag until both the receipt and
         // the inventory movements are saved. Lock only this tenant's products.
         const ids = lines.map((line) => Prisma.sql`${line.productId}::uuid`);
-        const products = await tx.$queryRaw<LockedProduct[]>`
+        const products = ids.length
+          ? await tx.$queryRaw<LockedProduct[]>`
           SELECT id, name, sale_price::text AS price, is_active AS active
           FROM public.products
           WHERE company_id = ${companyId}::uuid AND id IN (${Prisma.join(ids)})
           ORDER BY id FOR UPDATE
-        `;
-        const { items, amounts } = priceSale(lines, products, discount);
+        `
+          : [];
+        const { items, amounts } = priceSale(
+          lines,
+          products,
+          order.discount,
+          servicePrice,
+        );
         const sale = await tx.sale.create({
           data: {
             companyId,
             customerId,
+            appointmentId: order.appointmentId,
             createdByUserId: actor.sub,
             idempotencyKey: key,
             ...amounts,
           },
           select: { id: true },
         });
-        await tx.saleItem.createMany({
-          data: items.map((item) => ({ ...item, companyId, saleId: sale.id })),
-        });
-        await this.stock.recordSaleMovements(
-          tx,
-          companyId,
-          actor.sub,
-          sale.id,
-          'SALE',
-          lines,
-        );
+        if (items.length)
+          await tx.saleItem.createMany({
+            data: items.map((item) => ({
+              ...item,
+              companyId,
+              saleId: sale.id,
+            })),
+          });
+        // The agenda already debited all materials at completion.
+        if (order.appointmentId === null)
+          await this.stock.recordSaleMovements(
+            tx,
+            companyId,
+            actor.sub,
+            sale.id,
+            'SALE',
+            lines,
+          );
         return receipt(await this.requireSale(tx, companyId, sale.id), true);
       },
     );
@@ -259,12 +325,14 @@ export class SalesService {
     ) {
       throw new BadRequestException('Período de venda inválido.');
     }
-    const access = query.customerId ? managementRead : readAccess;
+    const access =
+      query.customerId || query.appointmentId ? managementRead : readAccess;
     return withActor(this.prisma, actor, access, async (tx, companyId, can) => {
-      const showCustomer = can(managementRead);
+      const showLinks = can(managementRead);
       const where: Prisma.SaleWhereInput = {
         companyId,
         customerId: query.customerId,
+        appointmentId: query.appointmentId,
         createdAt: { gte, lte },
         items: productId ? { some: { companyId, productId } } : undefined,
         cancellation: status
@@ -282,7 +350,7 @@ export class SalesService {
       });
       const total = await tx.sale.count({ where });
       return {
-        data: rows.map((row) => summary(row, showCustomer)),
+        data: rows.map((row) => summary(row, showLinks)),
         meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
       };
     });
@@ -298,7 +366,10 @@ export class SalesService {
       include: details(companyId),
     });
     if (!sale) throw new NotFoundException('Venda não encontrada.');
-    return sale;
+    const appointment = sale.appointmentId
+      ? await billedService(tx, companyId, sale.appointmentId)
+      : null;
+    return { ...sale, appointment };
   }
 
   private async lock(

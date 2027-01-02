@@ -1,7 +1,9 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { configureJsonParser } from './common/json-body';
 
 export function getCorsOrigins(corsOrigin?: string): string[] {
   const origins =
@@ -14,7 +16,7 @@ export function getCorsOrigins(corsOrigin?: string): string[] {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.use(helmet());
   app.enableCors({
@@ -23,6 +25,7 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   });
 
+  configureJsonParser(app);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

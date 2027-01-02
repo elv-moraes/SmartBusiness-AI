@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -16,8 +17,14 @@ import type { AuthenticatedRequest } from '../auth/authenticated-request.interfa
 import { manageAccess, readAccess } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { hasJsonObject } from '../common/json-body';
 import { IdempotencyKeyPipe } from '../stock-movements/idempotency-key.pipe';
-import { CancelSaleDto, CreateSaleDto, ListSalesDto } from './dto/sale.dto';
+import {
+  BillAppointmentDto,
+  CancelSaleDto,
+  CreateSaleDto,
+  ListSalesDto,
+} from './dto/sale.dto';
 import { SalesService } from './sales.service';
 
 @UseGuards(AuthGuard, RolesGuard)
@@ -36,6 +43,31 @@ export class SalesController {
   ) {
     return this.sales.create(
       req.user,
+      new IdempotencyKeyPipe().transform(key),
+      dto,
+    );
+  }
+
+  @Post('appointments/:appointmentId')
+  @Header('Cache-Control', 'private, no-store')
+  @Roles(...manageAccess.roles)
+  billAppointment(
+    @Req() req: AuthenticatedRequest,
+    @Param('appointmentId', new ParseUUIDPipe({ version: '4' }))
+    appointmentId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() dto: BillAppointmentDto,
+  ) {
+    // All fields are optional. An empty or unparsed body can become an
+    // empty DTO, which is also a valid command to charge the full service.
+    if (!hasJsonObject(req)) {
+      throw new BadRequestException(
+        'Envie um objeto JSON. Para cobrar apenas o serviço, envie {}.',
+      );
+    }
+    return this.sales.billAppointment(
+      req.user,
+      appointmentId,
       new IdempotencyKeyPipe().transform(key),
       dto,
     );

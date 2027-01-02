@@ -12,16 +12,18 @@ O backend em NestJS, TypeScript, Prisma e PostgreSQL oferece autenticação, per
 
 A [venda de produtos](docs/especificacoes/05-vendas.md) guarda os preços da operação, calcula o desconto e atualiza o estoque. O cancelamento preserva o histórico e registra quais itens voltaram. Há testes de isolamento entre empresas e de vendas simultâneas.
 
-O [cadastro de clientes](docs/especificacoes/06-clientes.md) reúne contatos, anotações e histórico de compras. Proprietários e gerentes podem consultar quanto cada cliente comprou e há quantos dias fez a última compra. A identificação do cliente é opcional na venda.
+O [cadastro de clientes](docs/especificacoes/06-clientes.md) reúne contatos, anotações e histórico de compras. Proprietários e gerentes podem consultar quanto cada cliente comprou e há quantos dias fez a última compra. A identificação do cliente é opcional na venda direta.
 
 A [agenda de serviços](docs/especificacoes/07-servicos-e-agenda.md) permite reservar, remarcar e encerrar atendimentos. A oficina registra as peças usadas ao concluir cada trabalho. Quem presta serviços sem materiais pode começar pelo catálogo de serviços e atender sem cadastrar produtos.
+
+Na [cobrança de um atendimento concluído](docs/especificacoes/05-vendas.md), a oficina pode cobrar o preço combinado do serviço e selecionar as peças cobradas à parte. A compra aparece uma única vez no histórico do cliente. O estoque já reflete o consumo registrado na conclusão.
 
 Em [Fornecedores](docs/especificacoes/08-fornecedores.md), proprietários e gerentes consultam contatos por produto e identificam outros itens do mesmo fornecedor que atingiram o estoque mínimo.
 
 ## O que está planejado
 
 - Ampliação do apoio a compras e reposição.
-- Vendas de serviços, pagamentos, despesas e contas a receber.
+- Pagamentos, despesas e contas a receber.
 - Painel de indicadores, relatórios, previsões e recomendações explicáveis.
 - Interface web em React, TypeScript, Vite e Tailwind CSS.
 
