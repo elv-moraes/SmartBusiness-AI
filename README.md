@@ -16,9 +16,11 @@ O [cadastro de clientes](docs/especificacoes/06-clientes.md) reúne contatos, an
 
 A [agenda de serviços](docs/especificacoes/07-servicos-e-agenda.md) permite reservar, remarcar e encerrar atendimentos. A oficina registra as peças usadas ao concluir cada trabalho. Quem presta serviços sem materiais pode começar pelo catálogo de serviços e atender sem cadastrar produtos.
 
+Em [Fornecedores](docs/especificacoes/08-fornecedores.md), proprietários e gerentes consultam contatos por produto e identificam outros itens do mesmo fornecedor que atingiram o estoque mínimo.
+
 ## O que está planejado
 
-- Fornecedores e apoio à reposição de estoque.
+- Ampliação do apoio a compras e reposição.
 - Vendas de serviços, pagamentos, despesas e contas a receber.
 - Painel de indicadores, relatórios, previsões e recomendações explicáveis.
 - Interface web em React, TypeScript, Vite e Tailwind CSS.

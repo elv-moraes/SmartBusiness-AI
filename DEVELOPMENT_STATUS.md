@@ -1,6 +1,147 @@
 # Business AI — Estado do desenvolvimento
 
-Atualizado em 01/01/2027 na branch `feat/services-appointments` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
+
+## Integração de Fornecedores no PR #13 — 01/01/2027
+
+O responsável autorizou o merge do [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) na `main` e a repetição das validações no commit integrado. A página do PR registra o resultado do merge. Consulte os [checkpoints posteriores à integração na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md) para acompanhar a validação. Deploy fora do escopo.
+
+Antes da integração, a cópia local de `feat/suppliers` estava limpa em `7a5c695`, mesmo SHA do GitHub. Último commit de backend em `dfa46ea`. Apenas `DEVELOPMENT_STATUS.md` muda neste checkpoint preventivo. A base `22509d2` era ancestral da branch. Passaram `git status -sb`, `git log -1`, `git diff --check main HEAD`, `git diff --exit-code dfa46ea HEAD -- backend` e `git fsck --no-dangling --no-reflogs`. O GitHub informou que o PR era integrável, sem comentários ou revisões pendentes. Os 733 testes registrados abaixo correspondem à revisão anterior ao merge.
+
+## Histórico — revisão do PR #13 concluída em 01/01/2027
+
+O [PR #13 de Fornecedores](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) permanece aberto em rascunho na `feat/suppliers`, com base na `main` em `22509d2`. O último código da API está em `ac67be5` e o último commit do backend em [`dfa46ea`](https://github.com/elv-moraes/SmartBusiness-AI/commit/dfa46ea3534b392d9497e6c0271078347d73b505). Este checkpoint atualiza este registro, o [contrato de Fornecedores](docs/especificacoes/08-fornecedores.md) e o [guia de concorrência e RLS](docs/banco-de-dados/09-rls-fornecedores.md). Descrição do PR atualizada. Sem merge nem deploy.
+
+**733 testes distintos aprovados** em cópia limpa de `dfa46ea`, sendo 523 unitários e 210 E2E. São seis testes a mais que na abertura do PR e 101 a mais que na base. As repetições não entram na contagem.
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm ci`, `npm ls --all`, `npm ci --omit=dev` com e sem scripts, `npm ls --omit=dev --all` | 863 pacotes na instalação completa e 284 na reduzida. Node.js 24.24.0 e npm 11.21.3. Argon2 aceitou a senha sintética correta e recusou a incorreta. |
+| `prisma format`, `validate`, `generate`, `migrate deploy` apenas nos bancos locais, `migrate dev` em banco novo, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | Prisma 7.10.1. Instalação nova e atualização de 16 para 17 migrations aprovadas. PostgreSQL 18.4 com `btree_gist` 1.8. As quatro bases passaram sem diferenças estruturais. |
+| Prettier nos 17 arquivos TS do PR, ESLint sem correções, `npm run lint -- --max-warnings=0`, `tsc --noEmit --incremental false` com as duas configurações, `npm run build` e `node --check dist/main.js` | Aprovados. Sem mudanças em fontes, testes, cliente gerado ou schema. Build sem credenciais. |
+| `npm test -- --runInBand` com e sem `--randomize --showSeed --seed=130127` | 523 testes em 38 suítes, sem configuração externa do banco ou JWT. |
+| `npm run test:e2e -- --runInBand` nos bancos novo e atualizado, ordem aleatória com semente 20270101, `--maxWorkers=2` e execução com semente 130127 no banco em Katmandu com `REPEATABLE READ` e processo em Fortaleza | 210 testes em 12 suítes em cada execução. |
+| `npm run test:cov` com todos os unitários e coleta restrita a Fornecedores, DTO compartilhado de contatos e filtro de alertas | 150/150 linhas, 164/164 instruções, 40/40 funções e 77/84 ramificações. |
+
+O ensaio com `npm run start:prod` local usou apenas a conta de runtime. Na versão da main, o login, o produto e a entrada de cinco unidades antecederam a atualização. Após a migration, o produto e a movimentação coincidiram com os originais. O reenvio preservou as cinco unidades. Conferidos também saúde da API, cabeçalhos, CORS, autenticação, isolamento entre empresas, filtro de reposição e paginação. Com 101 produtos vinculados em dois lotes, remover 100 preservou o último e avançou a versão para 3. A inicialização sem a configuração obrigatória foi recusada.
+
+As quatro bases passaram na conferência dos 17 checksums, RLS e proprietário das 13 tabelas, seis políticas de Fornecedores, privilégios e acesso negado ao histórico de migrations. As tabelas de negócio ficaram vazias e o PostgreSQL de teste foi encerrado. Nos 29 arquivos do PR, foram conferidos 81 links relativos e dois exemplos JSON. Não foram identificados padrões de credenciais reais nas verificações executadas. `git diff --check main HEAD` e `git fsck --no-dangling --no-reflogs` passaram. O GitHub não listou execuções de Actions de push ou PR nem verificações de status para `dfa46ea`.
+
+A auditoria das dependências de produção não encontrou alertas. Permanecem os 11 alertas moderados de desenvolvimento, o aviso experimental de VM Modules e o requisito de `btree_gist`. A integração do PR depende do responsável.
+
+## Fornecedores — testes unitários sem credenciais externas — 01/01/2027
+
+Na `feat/suppliers`, última alteração de API em `ac67be5` e dos testes HTTP em [`88b0b83`](https://github.com/elv-moraes/SmartBusiness-AI/commit/88b0b831e7bbb54c8387603af6e32b88f5a3fabf). Alterados apenas `backend/src/app.module.spec.ts` e este registro. O teste de compilação do módulo passou a fornecer uma configuração local em memória, sem senha, com chave efêmera e sem modificar o ambiente do processo. O teste confere o provedor JWT e o método de contexto da empresa no cliente Prisma. A configuração da aplicação em execução permanece obrigatória.
+
+- Na instalação limpa de `88b0b83`, `npm test -- --runInBand` sem configuração de banco falhou em 1 de 523 testes. Reproduzido isoladamente o mesmo erro na `main`. Com o banco configurado os 523 passavam. Uma asserção intermediária por classe não funcionou com o cliente Prisma. Após verificar o método público, o teste isolado e os 523 unitários em 38 suítes passaram sem configuração externa. Prettier, ESLint sem avisos, TypeScript e `git diff --check main` aprovados.
+- Em `88b0b83`, instalação limpa, Prisma, ESLint com e sem correções, TypeScript geral e de build, Prettier e build passaram. Os 210 E2E em 12 suítes passaram em série, em ordem aleatória com semente 20270101, com dois workers e no banco em Katmandu com isolamento padrão `REPEATABLE READ` e semente 130127. Com banco configurado e 16 migrations, a base `22509d2` passou em 453 unitários e 179 E2E.
+- `npm audit --omit=dev` saiu com 0 e nenhum alerta. `npm audit` saiu com 1 por 11 moderados de Jest e Nest CLI, todos marcados como desenvolvimento no lockfile. Permanece o aviso experimental de VM Modules no Jest. Ainda falta validar a atualização com dados, o processo compilado e a árvore final.
+
+## Fornecedores — lotes e revogação durante a edição — 01/01/2027
+
+Em `feat/suppliers` após [`ac67be5`](https://github.com/elv-moraes/SmartBusiness-AI/commit/ac67be5b2af519b9e21ff5c721e58c2627ff5e21), último código da API. Alterados `backend/test/suppliers.e2e-spec.ts` e este registro. Nenhuma alteração de permissões, schema ou dependências.
+
+- O novo teste HTTP confirma 400 para 101 identificadores nas três listas. Lotes de 100 funcionaram no cadastro, na remoção e na inclusão. Com mais um vínculo, o item 101 apareceu sozinho na segunda página. A remoção excessiva preservou os 101 vínculos e a versão.
+- Em dois testes, uma segunda conexão de runtime atualizou a conta do gerente. O teste só confirmou a alteração depois de observar a transação HTTP aguardando a trava no PostgreSQL. A perda do perfil retornou 403 e a desativação, 401. O cadastro, a versão e o vínculo original foram preservados nos dois casos. A desativação concorrente do produto continua retornando 409.
+- PostgreSQL 18.4 descartável com `btree_gist` 1.8, 17 migrations locais e papéis separados. `prisma migrate status` e `migrate diff` passaram no banco novo. `npm run test:e2e -- --runInBand suppliers` passou com 31 testes, inclusive na repetição com banco em Katmandu, isolamento padrão `REPEATABLE READ` e semente 130127. Com `suppliers customers tenant-rls --randomize --showSeed --seed=20270101`, passaram 54. Prettier, ESLint sem avisos, TypeScript e `git diff --check main` passaram. Pendente a validação integral em instalação limpa.
+
+## Fornecedores — limite por lote no PR #13 — 01/01/2027
+
+Retomada em `feat/suppliers` no checkpoint `b234ead`, confirmado no GitHub. Lidos os dois arquivos de continuidade nesta branch e em `feat/services-appointments` (`26ce400`). A `main` continua em `22509d2`. Último código anterior em `28c9358`, testes em `2e0384d`. Recuperadas as duas alterações locais em `backend/src/suppliers/dto/supplier.dto.ts` e `supplier.dto.spec.ts`. Este registro também foi atualizado.
+
+- `productIds`, `addProductIds` e `removeProductIds` continuam aceitando até 100 UUIDs distintos por lista. Acima disso, a validação devolve HTTP 400 pelo tamanho e pula a normalização para minúsculas, a comparação de duplicatas e a validação individual de UUIDs. O teste de cada lista cobre 100 válidos, 100 com erro e 101 com erro.
+- `npm test -- --runInBand suppliers customer.dto stock-alerts` passou com 147 testes em 7 suítes. Prettier e ESLint sem avisos nos dois arquivos, `tsc --noEmit --incremental false`, `git diff --check main` e `git fsck --no-dangling --no-reflogs` passaram. Nesta retomada ainda faltam os testes HTTP, de concorrência e a validação geral. Sem merge nem deploy.
+
+## Fornecedores — início da revisão do PR #13 — 01/01/2027
+
+A cópia local e a referência do GitHub de `feat/suppliers` coincidiam em `9d7d9dc`. O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) segue em rascunho com base em `22509d2`, sem comentários ou revisões pendentes de resposta. Último código da API em `28c9358` e testes em `2e0384d`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. O escopo autorizado é revisar e corrigir na mesma branch, sem merge nem deploy.
+
+- Lidos `AGENTS.md`, este registro e as alterações dos 28 arquivos. `git status -sb`, `git diff --check main HEAD` e `git fsck --no-dangling --no-reflogs` passaram. Conferidos filtros de empresa, projeções de contatos, `withActor`, chaves compostas e ordem das travas de produtos.
+- Em PostgreSQL 18.4 isolado com `btree_gist` 1.8, as 17 migrations foram aplicadas em duas bases descartáveis. `npm test -- --runInBand suppliers customer.dto stock-alerts` passou com 144 testes. `npm run test:e2e -- --runInBand suppliers customers tenant-rls` passou com 51. Os 28 E2E de fornecedores também passaram com fuso de Katmandu e isolamento padrão `REPEATABLE READ`.
+- Ao validar um lote de 101 itens com repetição, o DTO detectou tamanho excessivo e ainda percorreu o lote para verificar duplicatas. A validação de unicidade usa buscas repetidas na lista. Antecipar o limite antes desse trabalho e preservar o HTTP 400. A auditoria sem dependências de desenvolvimento saiu com 0. A completa saiu com 1 pelos 11 alertas moderados de Jest e Nest CLI já presentes.
+
+## Fornecedores — entrega para revisão no Draft PR #13 — 01/01/2027
+
+O [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) está aberto em rascunho de `feat/suppliers` para `main` em `22509d2`. O [diff da entrega](https://github.com/elv-moraes/SmartBusiness-AI/pull/13/files) tem 14 arquivos novos e 14 modificados. Código da API em `28c9358`, últimos testes em `2e0384d` e documentação em `7e376ad`. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md`. Não houve merge nem deploy.
+
+**727 testes distintos aprovados**, 520 unitários e 207 E2E, com 95 novos. As repetições ficaram fora dessa soma. Os 207 E2E também passaram com `--maxWorkers=2` e com o banco em Katmandu, isolamento padrão `REPEATABLE READ` e processo em Fortaleza.
+
+- As quatro bases locais passaram na verificação dos 17 checksums, RLS e proprietário das 13 tabelas, seis políticas novas, privilégios e acesso negado ao histórico do Prisma (42501). Nenhum registro de teste permaneceu. O cluster descartável, as cópias e as credenciais temporárias foram removidos.
+- `npm run start:prod` em ambiente local, sem credenciais de migrations, passou na instalação completa e na reduzida com o build. Conferidos saúde da API, CORS, cabeçalhos, autenticação e consultas privadas. Nos dois casos um fornecedor recebeu lotes de 100 e 1 produtos. A segunda página trouxe o item 101. A retirada de 100 vínculos preservou o restante e avançou a versão para 3.
+- `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs` e comparação do backend com `2e0384d` passaram. Arquivos verificados sem indícios de credenciais expostas. Permanecem os 11 alertas moderados de ferramentas de desenvolvimento e o aviso de VM Modules. A entrega não emite pedidos de compra nem altera saldos.
+
+## Fornecedores — contrato e regressão em instalação limpa — 01/01/2027
+
+Em `feat/suppliers`, último commit de backend `2e0384d`, API em `28c9358`. Criados os documentos [Fornecedores](docs/especificacoes/08-fornecedores.md) e [RLS de Fornecedores](docs/banco-de-dados/09-rls-fornecedores.md). Atualizados `AGENTS.md`, README, roadmap, decisões de arquitetura, modelo de domínio, jornada, referência do guia de RLS da agenda e este registro. A documentação posiciona a cobrança de serviços entre as próximas etapas e mantém o escopo atual restrito a cadastro e consulta.
+
+- Cópia limpa do Git com Node.js 24.24.0 e npm 11.21.3. `npm ci`, `npm ls --all`, instalação com `--omit=dev --ignore-scripts` e verificação do Argon2 passaram. Manifesto e lockfile idênticos à base. `npm audit --omit=dev` sem alertas. `npm audit` saiu com 1 por 11 moderados de desenvolvimento em Jest e Nest CLI, já presentes na base.
+- `prisma format`, `validate`, `generate`, aplicação local das 17 migrations em outra base vazia, `migrate dev`, `migrate status` e `migrate diff` aprovados. Nenhuma diferença estrutural. Prettier nos 16 arquivos TS, TypeScript geral e de build, build, ESLint com e sem correções e `git diff --check main` passaram. Nenhuma alteração em fontes, testes ou 21 arquivos do cliente gerado. Conferidos 76 links relativos e dois exemplos JSON.
+- `npm test -- --runInBand` passou com 520 testes e repetição aleatória com semente 130127. `npm run test:e2e -- --runInBand` passou com 207 testes na instalação nova e na atualizada, e em ordem aleatória com semente 20270101. `npm run test:cov` com os 520 testes para o módulo, DTO de contatos e filtro de alertas cobriu 147/147 linhas, 38/38 funções e 75/82 ramificações. Apenas os 67 unitários do módulo cobriram 110/116 linhas próprias.
+
+## Fornecedores — regressão HTTP e concorrência — 01/01/2027
+
+Após `28c9358`, último código da API na `feat/suppliers`, este checkpoint acrescenta `backend/test/suppliers.e2e-spec.ts` e atualiza este registro. O primeiro ensaio barrou a criação de dois produtos de teste por nomes com uma letra. Corrigi as fixtures mantendo a restrição de nome.
+
+- `npm run test:e2e -- --runInBand suppliers` passou com 28 testes entre HTTP e RLS. Repetição em ordem aleatória com semente 130127, isolamento padrão `REPEATABLE READ` e banco em Katmandu também passou. ESLint, Prettier e TypeScript passaram.
+- Confirmados bloqueio por empresa, revogação imediata, campos privados, critérios de alerta, estoque intacto e reversão integral de lotes. Duas edições com a mesma versão resultaram em um 200 e um 409. O vínculo que aguardou a desativação concorrente de um produto recebeu 409, preservando a versão. Falta a regressão completa em instalação limpa.
+
+## Fornecedores — API e edição concorrente — 01/01/2027
+
+Em `feat/suppliers` após `501819b`, o código deste checkpoint adiciona `suppliers.module.ts`, controller, service e os dois testes em `backend/src/suppliers`. Altera `src/app.module.ts` e `src/stock-alerts/stock-alerts.service.ts`, extrai `stock-alert-filter.ts` e atualiza este registro.
+
+- OWNER e MANAGER consultam, cadastram e editam no contexto de `withActor`. Contatos, versão e alterações de vínculos ficam na mesma transação. A listagem por produto apoia reposição. A consulta inversa usa o critério dos alertas existentes. Não há escrita no estoque.
+- `npm test -- --runInBand suppliers stock-alerts app.module.spec.ts` passou com 98 testes. O ESLint sinalizou quatro atribuições de tipo inseguro em asserções do Jest. Substituí os comparadores genéricos por verificações exatas da projeção. Testes, ESLint com zero avisos, TypeScript, build e `git diff --check` passaram. Falta confirmar as transações e os privilégios via HTTP.
+
+## Fornecedores — contatos e validação de entradas — 01/01/2027
+
+Em `feat/suppliers`, após o último commit de código `a6d7157`, recuperei os quatro arquivos locais de validação. Conferi `git status -sb`, o histórico e as referências no GitHub, incluindo `26ce400` da agenda. O código deste checkpoint compartilha os DTOs de contato em `src/common/dto/contact.dto.ts` com `src/customers/dto/customer.dto.ts` e cria `src/suppliers/dto/supplier.dto.ts` e seu teste. Este registro também mudou.
+
+- `npm test -- --runInBand customer.dto.spec.ts supplier.dto.spec.ts` passou com 95 testes. A validação de fornecedores cobre dados opcionais, textos, paginação, versão, limites dos lotes e UUIDs repetidos com diferença de caixa.
+- `npm run test:e2e -- --runInBand customers.e2e-spec.ts suppliers-rls.e2e-spec.ts` passou com 29 testes em PostgreSQL temporário. ESLint nos DTOs, `tsc --noEmit --incremental false` e `git diff --check` passaram. A autorização e os vínculos ainda precisam de validação pelas rotas HTTP.
+
+## Fornecedores — modelo e isolamento — 01/01/2027
+
+Em `feat/suppliers`, este commit é o primeiro de código após `0007bf6`. Altera `backend/prisma/schema.prisma`, acrescenta `20270101120000_add_suppliers/migration.sql` e `backend/test/suppliers-rls.e2e-spec.ts`, atualiza `test/tenant-rls.e2e-spec.ts`, `test/support/tenant-fixtures.ts` e este registro. As duas tabelas usam RLS com seis políticas, permissões por operação e coluna, vínculo único e duas referências compostas.
+
+- A base `22509d2` passou no build, em 453 testes unitários e 179 E2E. Prisma 7.10.1 formatou e validou o modelo antes da criação da migration e gerou o cliente.
+- No PostgreSQL 18.4 isolado, `prisma migrate deploy` somente em bases temporárias, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram em três bancos. Instalação limpa e atualização de 16 para 17 migrations sem diferença estrutural. Conferidos os dados de um produto e sua entrada de cinco unidades antes e depois. `migrate dev` não encontrou alteração pendente.
+- `npm run test:e2e -- --runInBand suppliers-rls.e2e-spec.ts tenant-rls.e2e-spec.ts` passou com 28 testes. TypeScript, ESLint nos testes e `git diff --check` passaram. Falta validar a autorização e a atomicidade pela API.
+
+## Fornecedores — escopo e retomada — 01/01/2027
+
+Branch `feat/suppliers` criada a partir da `main` em `22509d2`, último commit de código. O histórico abaixo inclui a validação posterior ao PR #12 recuperada de `26ce400`. A comparação por `git diff --stat` confirmou que somente este registro diferia da base. `git status -sb`, `git log -1` e as referências do GitHub coincidiram antes da edição. Apenas `DEVELOPMENT_STATUS.md` mudou neste checkpoint. Ainda não foram executados testes do módulo.
+
+O [roadmap](docs/02-roadmap-de-desenvolvimento.md) prevê cadastro, contatos, produtos fornecidos e apoio à reposição. A proposta usa acesso de OWNER e MANAGER, versão para edição, desativação reversível, consulta por produto e vínculo de vários fornecedores com vários produtos da mesma empresa. Compras e movimentações financeiras ou de estoque ficam fora deste fluxo. Validar principalmente o isolamento dos vínculos, o acesso a contatos e edições concorrentes. O responsável autorizou a publicação de checkpoints e a abertura de um Draft PR. Merge e deploy permanecem fora do escopo.
+
+## Histórico — PR #12 integrado e validado em 01/01/2027
+
+O [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) foi integrado por squash na `main`. O último commit de código é [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9). O [diff da integração](https://github.com/elv-moraes/SmartBusiness-AI/pull/12/files) tem 23 arquivos novos e 28 modificados. Os checkpoints posteriores ao merge modificam somente `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Não houve deploy.
+
+**632 testes distintos passaram na main**, sendo 453 unitários e 179 E2E. As repetições estão descritas nos checkpoints [`b70cd99`](https://github.com/elv-moraes/SmartBusiness-AI/commit/b70cd99a7a1cb09798f7f75f95c1a5222662abc1) e [`5818408`](https://github.com/elv-moraes/SmartBusiness-AI/commit/58184087a99f7809101de59de4f0082d455ffb9c). O GitHub não listou execuções de Actions ou verificações externas para o SHA integrado na conferência final.
+
+- No quarto banco descartável, o backend de `2a817a3` foi compilado com Prisma 7.10.0. Duas empresas de teste fizeram login. Uma venda de duas unidades reduziu o saldo de 10 para 8. Após `prisma migrate deploy` exclusivamente local, `migrate status` e `migrate diff` confirmaram 16 migrations e nenhuma diferença estrutural. Na `main`, ambos os logins funcionaram novamente. O detalhe do cliente, os indicadores e o comprovante coincidiram com os da versão anterior. A outra empresa recebeu 404. O reenvio preservou o saldo 8 e o cancelamento com devolução restaurou 10.
+- Duas requisições simultâneas de conclusão do mesmo atendimento, com chave idêntica e 100 materiais em ordem inversa, retornaram a mesma resposta e 100 baixas distintas. Cada saldo passou de 3 para 1. Nenhuma venda adicional foi criada. A empresa sem vínculo recebeu 404.
+- Conferidos os checksums, a estrutura, as permissões e a limpeza também no quarto banco. `npm ci --omit=dev` com scripts habilitados e `npm ls --omit=dev --all` passaram. A revisão dos 51 arquivos encontrou 72 links relativos válidos, 10 exemplos JSON válidos, três arquivos JSON válidos e nenhum padrão de credencial nas verificações executadas. `git diff --check` e `git fsck` passaram. O PostgreSQL de teste foi encerrado e as cópias, credenciais e bases transitórias foram removidas.
+
+Pendências conhecidas incluem 11 alertas moderados em ferramentas de desenvolvimento, aviso de VM Modules do Jest e necessidade de `btree_gist` no futuro ambiente de implantação. A auditoria das dependências de produção não encontrou alertas.
+
+## Validação da main — PostgreSQL, E2E e inicialização em 01/01/2027
+
+A `main` permanece em `22509d2`. Após `b70cd99`, apenas `DEVELOPMENT_STATUS.md` mudou na branch `feat/services-appointments`. As validações foram executadas em uma cópia limpa desse commit da main com PostgreSQL 18.4 descartável, dois papéis distintos e `btree_gist` 1.8. Nenhum banco externo foi usado.
+
+- `prisma migrate deploy` apenas nos bancos temporários, instalação do zero e atualização de 13 para 16 migrations. `prisma migrate dev` confirmou sincronização no banco novo. `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram nas três bases finalizadas, sem diferenças.
+- `npm run test:e2e -- --runInBand` passou com 179 testes em 10 suítes tanto na instalação nova quanto na atualizada. Repetições aprovadas com `--randomize --showSeed --seed=12027` e `--maxWorkers=2`. Com banco em Katmandu e isolamento padrão `REPEATABLE READ`, processo em Fortaleza, passaram os 81 testes de agenda, clientes, permissões e vendas. Permanece o aviso de VM Modules do Jest.
+- As consultas de verificação confirmaram os 16 checksums, RLS e proprietário das 11 tabelas, seis políticas, duas restrições de exclusão, permissões por coluna, acesso negado ao histórico do Prisma (42501) e ausência de dados de teste nas três bases.
+- `npm run start:prod` local, sem credencial de migrations, passou nas instalações completa e restrita às dependências de produção com a saída do build. Conferidos `/health` (200), cabeçalhos, CORS, preflight (204), três rotas privadas (401) e login com corpo vazio (400). Sem deploy.
+
+## Validação da main — instalação, qualidade e testes unitários em 01/01/2027
+
+O GitHub integrou o [PR #12](https://github.com/elv-moraes/SmartBusiness-AI/pull/12) por squash na `main` em [`22509d2`](https://github.com/elv-moraes/SmartBusiness-AI/commit/22509d2329a3a46673dec1b31b2f2aa8f471aed9), último commit de código integrado. A árvore é idêntica à do checkpoint preventivo `09da847`. O GitHub confirmou a assinatura e não registrou execuções de Actions na consulta após o merge. Este checkpoint altera apenas `DEVELOPMENT_STATUS.md` na branch `feat/services-appointments`. Sem deploy.
+
+- Conferidos `git diff --check 2a817a3 main`, `git diff --exit-code 09da847 main` e `git fsck --no-dangling --no-reflogs`. Instalações limpas da árvore da main com Node.js 24.24.0 e npm 11.21.3. Aprovados `npm ci` (863 pacotes), `npm ci --omit=dev --ignore-scripts` (284 pacotes), `npm ls --all` e teste do Argon2 com senha sintética válida e inválida.
+- Aprovados `prisma format`, `validate` e `generate` (7.10.1), sem mudança de schema. `prettier --check` nos 32 arquivos TypeScript, ESLint sem correções e `npm run lint -- --max-warnings=0` passaram. Fontes, testes e os 19 arquivos do cliente gerado ficaram inalterados. `tsc --noEmit --incremental false` nos dois projetos, `npm run build` sem credenciais e `node --check dist/main.js` passaram.
+- `npm test -- --runInBand` e repetição com `--randomize --showSeed --seed=20270101` passaram com 453 testes em 35 suítes. `npm run test:cov` para Serviços e Agenda com toda a suíte unitária cobriu 255/255 linhas, 59/59 funções, 276/276 instruções e 146/167 ramificações. Somente os 95 testes desses módulos cobriram 242/255 linhas.
+- `npm audit --omit=dev` saiu com 0 e nenhum alerta. `npm audit` saiu com 1 por 11 alertas moderados, todos com `dev: true` no lockfile de Jest e Nest CLI. Acompanhar as correções das ferramentas em tarefa separada.
 
 ## Integração de Serviços e Agenda — 01/01/2027
 
@@ -147,7 +288,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Ler este arquivo e `AGENTS.md`, conferir o Git local e consultar o PR #12. Se já estiver integrado, conferir o SHA da `main` e os checkpoints da branch antes de repetir tarefas. Validar a árvore integrada em instalações limpas e PostgreSQL isolado, incluindo atualização de bases, testes, auditorias e inicialização local. Registrar os resultados na branch de desenvolvimento. Tratar os alertas de ferramentas de desenvolvimento e Fornecedores em trabalhos separados. Não realizar deploy.
+Conferir o estado do PR #13 e os [resultados mais recentes](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md). Verificar a árvore integrada, a instalação limpa, a qualidade, os testes, o isolamento e a atualização local de 16 para 17 migrations com dados de teste. Manter os checkpoints em `feat/suppliers`. Sem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

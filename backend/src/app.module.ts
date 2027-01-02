@@ -13,6 +13,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { StockMovementsModule } from './stock-movements/stock-movements.module';
 import { CustomersModule } from './customers/customers.module';
+import { SuppliersModule } from './suppliers/suppliers.module';
 import { ServicesModule } from './services/services.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { SalesModule } from './sales/sales.module';
@@ -41,6 +42,7 @@ import { StockAlertsModule } from './stock-alerts/stock-alerts.module';
     StockMovementsModule,
     StockAlertsModule,
     CustomersModule,
+    SuppliersModule,
     ServicesModule,
     AppointmentsModule,
     SalesModule,

@@ -1,29 +1,31 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
 import { AppModule } from './app.module';
+import { PrismaService } from './prisma/prisma.service';
 
 describe('AppModule', () => {
-  const previousJwtSecret = process.env.JWT_SECRET;
-
-  beforeAll(() => {
-    process.env.JWT_SECRET = 'test-jwt-secret';
-  });
-
-  afterAll(() => {
-    if (previousJwtSecret === undefined) {
-      delete process.env.JWT_SECRET;
-      return;
-    }
-
-    process.env.JWT_SECRET = previousJwtSecret;
-  });
-
   it('should compile with global security modules configured', async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+    // Compilation constructs Prisma and JWT providers without opening a database.
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          DATABASE_URL: 'postgresql://127.0.0.1/test',
+          JWT_SECRET: randomUUID(),
+        }),
+      )
+      .compile();
 
-    expect(module).toBeDefined();
-
-    await module.close();
+    try {
+      expect(module.get(PrismaService)).toHaveProperty(
+        'withCompanyContext',
+        expect.any(Function),
+      );
+      expect(module.get(JwtService)).toBeInstanceOf(JwtService);
+    } finally {
+      await module.close();
+    }
   });
 });

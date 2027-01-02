@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { JwtPayload } from '../auth/jwt-payload.interface';
+import { stockAlertFilter } from './stock-alert-filter';
 import { readAccess } from '../auth/permissions';
 import { withActor } from '../auth/with-actor';
 import type { Prisma } from '../generated/prisma/client';
@@ -20,19 +21,10 @@ export class StockAlertsService {
   findAll(actor: JwtPayload, query: ListStockAlertsDto) {
     const { page, limit, categoryId, status } = query;
     return withActor(this.prisma, actor, readAccess, async (tx, companyId) => {
-      // Zero is the default for products without a configured alert.
       const where: Prisma.ProductWhereInput = {
         companyId,
         categoryId,
-        isActive: true,
-        minimumStock: { gt: 0 },
-        stockQuantity:
-          status === 'OUT_OF_STOCK'
-            ? 0
-            : {
-                lte: tx.product.fields.minimumStock,
-                gt: status === 'LOW_STOCK' ? 0 : undefined,
-              },
+        ...stockAlertFilter(tx, status),
       };
       const products = await tx.product.findMany({
         where,

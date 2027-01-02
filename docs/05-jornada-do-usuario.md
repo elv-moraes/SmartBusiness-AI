@@ -17,7 +17,7 @@ O cadastro deve funcionar com formulários e orientações curtas, sem exigir co
 1. A pessoa responsável cria uma categoria e cadastra um produto com preço e estoque mínimo.
 2. Registra o saldo inicial como entrada de mercadoria.
 3. Ao vender, confere os itens e o pagamento. O sistema registra a baixa e preserva o histórico.
-4. Ao consultar os alertas, vê saldo e mínimo de cada item que precisa de atenção. A reposição depende de uma ação autorizada.
+4. Ao consultar os alertas, vê saldo e mínimo de cada item que precisa de atenção. A gerência consulta os fornecedores ativos de cada produto e reúne itens do mesmo fornecedor. Ao receber a mercadoria, registra a entrada autorizada no estoque.
 
 ## Prestação de serviços
 

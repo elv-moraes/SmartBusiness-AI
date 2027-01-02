@@ -105,14 +105,14 @@ Decisões:
 
 - `companyId` continua vindo do usuário autenticado.
 - Services continuam filtrando dados por `companyId`.
-- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `customers`, `sales`, `sale_items`, `sale_cancellations`, `services` e `appointments`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
+- O PostgreSQL aplica RLS a `companies`, `users`, `categories`, `products`, `stock_movements`, `customers`, `sales`, `sale_items`, `sale_cancellations`, `services`, `appointments`, `suppliers` e `supplier_products`. As políticas se aplicam exclusivamente a `smartbusiness_app`.
 - O runtime não é proprietário das tabelas, não é superusuário e não tem `BYPASSRLS`. O proprietário continua privilegiado porque `FORCE ROW LEVEL SECURITY` fica desabilitado.
 - Em `companies`, compara-se `id` ao contexto da transação. Nas demais tabelas, compara-se `company_id`. A expressão `NULLIF(current_setting('app.company_id', true), '')::uuid` nega acesso quando o contexto falta ou está vazio.
-- A cobertura inclui as onze tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
+- A cobertura inclui as treze tabelas de negócio atuais. Toda tabela nova precisa de revisão de permissões e testes de isolamento.
 
 ## 10.1. Contexto transacional multiempresa
 
-O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas onze tabelas.
+O `PrismaService` possui o helper `withCompanyContext(companyId, callback)` para executar operações com contexto de empresa nas treze tabelas.
 
 Decisões:
 
@@ -190,7 +190,7 @@ O acesso direto a `users.password_hash` por SELECT está revogado para a aplica�
 
 ## 10.7. Revalidação de permissões
 
-Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque, Clientes, Vendas, Serviços e Agenda usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
+Empresas, Usuários, Categorias, Produtos, Movimentações, Alertas de estoque, Clientes, Fornecedores, Vendas, Serviços e Agenda usam a mesma regra. O `AuthGuard` valida o JWT e o `RolesGuard` confere o perfil assinado. O serviço chama [`withActor`](../backend/src/auth/with-actor.ts) dentro do fluxo de cada operação, inclusive antes de devolver o resultado de uma chave de idempotência já usada.
 
 O helper abre `withCompanyContext` e consulta a conta pelo identificador `sub` e pela empresa do JWT. O serviço só prossegue quando a conta está ativa e o perfil atual e o perfil assinado permitem a ação. Os filtros de empresa e as políticas de RLS continuam em vigor.
 
@@ -217,6 +217,10 @@ O helper `withActor` permite verificar o acesso a campos individuais usando as m
 O [catálogo e a agenda](especificacoes/07-servicos-e-agenda.md) usam os mesmos perfis de gestão de Clientes para reservar, remarcar ou encerrar atendimentos. Todos os membros ativos podem consultar o catálogo. A lista de profissionais inclui apenas o nome e o identificador de usuários ativos da empresa.
 
 Uma reserva guarda os termos do serviço. Remarcar exige a versão atual e mantém os termos. Duas [restrições de exclusão no PostgreSQL](banco-de-dados/08-rls-servicos-agenda.md) impedem que um cliente ou um profissional ocupe horários sobrepostos. A conclusão registra cada material e sua baixa na mesma transação. Cobranças futuras devem referenciar o atendimento e reutilizar essas baixas.
+
+## 10.10. Fornecedores
+
+[Fornecedores](especificacoes/08-fornecedores.md) usa os mesmos perfis de gestão de Clientes. O cadastro e seus vínculos com produtos compartilham uma versão. As [referências compostas e políticas](banco-de-dados/09-rls-fornecedores.md) restringem os dois lados do vínculo à empresa autenticada. A consulta de reposição usa a mesma regra dos alertas de estoque. O vínculo não altera preço, saldo nem o histórico de movimentações.
 
 ---
 
