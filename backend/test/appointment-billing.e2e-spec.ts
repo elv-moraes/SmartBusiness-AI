@@ -1,13 +1,15 @@
 import 'dotenv/config';
 import { randomUUID as id } from 'node:crypto';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { gzipSync } from 'node:zlib';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { Client } from 'pg';
 import request from 'supertest';
-import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import type { JwtPayload } from '../src/auth/jwt-payload.interface';
+import { configureJsonParser } from '../src/common/json-body';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockMovementsService } from '../src/stock-movements/stock-movements.service';
 import { createTestActor } from './support/test-actor';
@@ -20,7 +22,7 @@ import {
 describe('Appointment billing on PostgreSQL', () => {
   const bearer = { type: 'bearer' } as const;
   const terms = { name: 'Revisão', durationMinutes: 60, price: '39.90' };
-  let app: INestApplication<App>, prisma: PrismaService, jwt: JwtService;
+  let app: NestExpressApplication, prisma: PrismaService, jwt: JwtService;
   let tenants: TenantFixtures | undefined;
   let a: string, b: string, actor: JwtPayload, owner: string;
   let customerId: string, serviceId: string, booking: string;
@@ -129,7 +131,8 @@ describe('Appointment billing on PostgreSQL', () => {
     const mod = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = mod.createNestApplication();
+    app = mod.createNestApplication<NestExpressApplication>();
+    configureJsonParser(app);
     app.useGlobalPipes(
       new ValidationPipe({
         transform: true,
@@ -184,6 +187,42 @@ describe('Appointment billing on PostgreSQL', () => {
       expect(result.body).toMatchObject({ total: '38.90' });
     },
   );
+
+  it('distinguishes an empty decoded request from an explicit compressed JSON object', async () => {
+    await complete();
+    const key = id();
+    const input = () =>
+      api()
+        .post(path())
+        .auth(owner, bearer)
+        .set('Idempotency-Key', key)
+        .type('json');
+    await input().send('\uFEFF').expect(400);
+    await input().send([]).expect(400);
+    const compressed = (data: string) => {
+      const req = input().set('Content-Encoding', 'gzip');
+      req.write(gzipSync(data));
+      return req;
+    };
+    await compressed('').expect(400);
+    await compressed('\uFEFF').expect(400);
+    await summary(0, '0.00');
+    await compressed('{}').expect(201);
+    await summary(1, terms.price);
+  });
+
+  it('retains the discount in a compressed JSON request', async () => {
+    await complete();
+    const request = api()
+      .post(path())
+      .auth(owner, bearer)
+      .type('json')
+      .set('Content-Encoding', 'gzip')
+      .set('Idempotency-Key', id());
+    request.write(gzipSync('{"discount":"1.40"}'));
+    await request.expect(201);
+    await summary(1, '38.50');
+  });
 
   it('accepts an explicit service-only object over chunked JSON', async () => {
     await complete();

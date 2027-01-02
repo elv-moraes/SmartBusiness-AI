@@ -17,6 +17,7 @@ import type { AuthenticatedRequest } from '../auth/authenticated-request.interfa
 import { manageAccess, readAccess } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { hasJsonObject } from '../common/json-body';
 import { IdempotencyKeyPipe } from '../stock-movements/idempotency-key.pipe';
 import {
   BillAppointmentDto,
@@ -59,7 +60,7 @@ export class SalesController {
   ) {
     // All fields are optional. An empty or unparsed body can become an
     // empty DTO, which is also a valid command to charge the full service.
-    if (!req.is('application/json') || !req.readableDidRead) {
+    if (!hasJsonObject(req)) {
       throw new BadRequestException(
         'Envie um objeto JSON. Para cobrar apenas o serviço, envie {}.',
       );

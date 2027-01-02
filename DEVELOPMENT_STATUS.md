@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão — Cancelamento reprodutível com Unicode — 01/01/2027
+## Último checkpoint — Revisão — Conteúdo após descompactação — 01/01/2027
+
+Na `feat/appointment-billing`, após [`be99f65`](https://github.com/elv-moraes/SmartBusiness-AI/commit/be99f6573fc2d205df3b11da8c98e93177e64dd5), este checkpoint de código completa a validação da entrada de cobrança. Um corpo vazio enviado com gzip ou somente com a marca de ordem de bytes pode chegar ao Express como `{}` mesmo quando o fluxo HTTP recebeu bytes. O parser agora identifica essas entradas depois da descompactação sem guardar o conteúdo. Apenas o comando de cobrança exige a presença do objeto. Permanecem Helmet, CORS, o limite padrão do Express e o ValidationPipe global.
+
+A suíte HTTP usa a mesma configuração do parser e verifica recusa sem gravação, chave reutilizável, serviço sem acréscimos e desconto preservado em JSON compactado. Prettier, ESLint sem avisos nos arquivos deste passo, `tsc --noEmit --incremental false` e `git diff --check` passaram. `npm test -- --runInBand sales` passou em 100 testes e `npm run test:e2e -- --runInBand 'sales|appointment-billing'` em 56 testes. Nenhuma alteração de dependência, schema ou migration nesta revisão.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`, `backend/src/common/json-body.ts`, `backend/src/main.ts`, `backend/src/sales/sales.controller.ts`, `backend/test/appointment-billing.e2e-spec.ts`. Sem merge ou deploy.
+
+## Histórico — Revisão — Cancelamento reprodutível com Unicode — 01/01/2027
 
 Na `feat/appointment-billing`, após [`bd0779b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/bd0779b7c047078a2dbe97da6fb95983ac288801), este checkpoint de código corrige o motivo de cancelamento tanto em cobranças quanto em vendas diretas. A versão anterior aceitava sequências Unicode que o banco não conseguia reproduzir. Também aceitava 501 pontos de código no campo de 500 quando havia seletor de apresentação. O DTO agora conta pontos de código, rejeita sequências inválidas e mantém acentos e emojis válidos sem alterar o conteúdo após remover espaços nas extremidades.
 
@@ -419,7 +427,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Concluir a revisão dos formatos de cobrança, da concorrência e das restrições. Repetir qualificação da instalação, testes, atualização da main com dados, auditorias e verificação de isolamento.
+Validar o backend deste commit em cópia limpa, repetir as quatro configurações de PostgreSQL e a atualização com vendas e atendimentos anteriores, testar a API compilada e concluir a revisão documental e de Git.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
