@@ -2,6 +2,16 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Validação da main após o PR #13 — instalação e testes unitários — 01/01/2027
+
+O GitHub integrou o [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) por squash na `main` em [`5f1c5c6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/5f1c5c6f6e0e01932a694e015cb7343e282fa958), último commit de código, com assinatura verificada pelo GitHub. O PR foi fechado como integrado. O PR alterou 29 arquivos (14 novos e 15 modificados). A árvore integrada é idêntica à do [checkpoint preventivo](https://github.com/elv-moraes/SmartBusiness-AI/commit/dbb2943ef9735c3547f1b88333ce0702ba190a50). Este registro é a única alteração na `feat/suppliers` após a integração. Sem deploy.
+
+- Passaram `git diff --exit-code dbb2943 main`, `git diff --exit-code dfa46ea main -- backend`, `git diff --check 22509d2 main` e `git fsck --no-dangling --no-reflogs`. O GitHub não listou execuções de Actions de push ou PR nem verificações de status no SHA integrado.
+- Cópias limpas do commit integrado com Node.js 24.24.0 e npm 11.21.3. `npm ci` instalou 863 pacotes e `npm ci --omit=dev` instalou 284, com e sem scripts. Passaram `npm ls --all`, `npm ls --omit=dev --all` e verificação positiva e negativa de senha sintética com Argon2.
+- Prisma 7.10.1 passou em `format`, `validate` e `generate`. Prettier nos 17 arquivos TypeScript do PR, ESLint sem correções e `npm run lint -- --max-warnings=0` aprovados. Fontes, testes, os 21 arquivos gerados, schema e lockfile preservados. Passaram `tsc --noEmit --incremental false` nas duas configurações, `npm run build` sem credenciais e `node --check dist/main.js`.
+- `npm test -- --runInBand` e repetição com `--randomize --showSeed --seed=130127` passaram com 523 testes em 38 suítes sem credenciais externas. `npm run test:cov` com todos os unitários e coleta em Fornecedores, contatos compartilhados e filtro de alertas cobriu 150/150 linhas, 164/164 instruções, 40/40 funções e 77/84 ramificações. Base anterior `22509d2` com 453 unitários aprovados.
+- `npm audit --omit=dev` terminou com código 0 e nenhum alerta. `npm audit` retornou 1 pelos mesmos 11 moderados em ferramentas de desenvolvimento do Jest e do Nest CLI. Todos os caminhos indicados estão marcados como desenvolvimento no lockfile.
+
 ## Integração de Fornecedores no PR #13 — 01/01/2027
 
 O responsável autorizou o merge do [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) na `main` e a repetição das validações no commit integrado. A página do PR registra o resultado do merge. Consulte os [checkpoints posteriores à integração na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md) para acompanhar a validação. Deploy fora do escopo.
@@ -288,7 +298,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Conferir o estado do PR #13 e os [resultados mais recentes](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md). Verificar a árvore integrada, a instalação limpa, a qualidade, os testes, o isolamento e a atualização local de 16 para 17 migrations com dados de teste. Manter os checkpoints em `feat/suppliers`. Sem deploy.
+Em `feat/suppliers`, concluir as verificações PostgreSQL e E2E de `5f1c5c6`, incluindo a atualização de 16 para 17 migrations com histórico de estoque. Confirmar a inicialização local do build, as permissões, a documentação e a limpeza. Não fazer deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
