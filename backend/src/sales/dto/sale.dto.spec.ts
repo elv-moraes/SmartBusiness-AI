@@ -1,5 +1,10 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { CreateSaleDto, CancelSaleDto, ListSalesDto } from './sale.dto';
+import {
+  BillAppointmentDto,
+  CreateSaleDto,
+  CancelSaleDto,
+  ListSalesDto,
+} from './sale.dto';
 
 describe('Sales input', () => {
   const pipe = new ValidationPipe({
@@ -13,12 +18,51 @@ describe('Sales input', () => {
   };
   const create = (v: unknown) =>
     pipe.transform(v, { type: 'body', metatype: CreateSaleDto });
+  const bill = (v: unknown) =>
+    pipe.transform(v, { type: 'body', metatype: BillAppointmentDto });
   const cancel = (v: unknown) =>
     pipe.transform(v, { type: 'body', metatype: CancelSaleDto });
   const list = (v: unknown) =>
     pipe.transform(v, { type: 'query', metatype: ListSalesDto });
+  it('accepts service alone or an explicit selection of materials', async () => {
+    await expect(bill({})).resolves.toBeInstanceOf(BillAppointmentDto);
+    await expect(
+      bill({
+        materialProductIds: [line.productId.toUpperCase()],
+        discount: '0.01',
+      }),
+    ).resolves.toMatchObject({
+      materialProductIds: [line.productId],
+      discount: '0.01',
+    });
+    await expect(
+      list({ appointmentId: line.productId }),
+    ).resolves.toMatchObject({ appointmentId: line.productId });
+  });
+  it.each([
+    { materialProductIds: null },
+    { materialProductIds: line.productId },
+    { materialProductIds: [line.productId, line.productId.toUpperCase()] },
+    { materialProductIds: Array(101).fill(line.productId) },
+    { materialProductIds: [line] },
+    { materialProductIds: ['bad'] },
+    { materialProductIds: [null] },
+    { discount: null },
+    { discount: '0.001' },
+    { discount: 3 },
+    { companyId: line.productId },
+    { customerId: line.productId },
+    { appointmentId: line.productId },
+    { serviceId: line.productId },
+    { price: '0.01' },
+    { items: [line] },
+    { total: '0.00' },
+  ])('rejects malformed or client-supplied billing terms %#', async (value) => {
+    await expect(bill(value)).rejects.toThrow(BadRequestException);
+  });
   it.each([
     {},
+    { items: [line], appointmentId: line.productId },
     { items: null },
     { items: [] },
     { items: [null] },
@@ -71,6 +115,8 @@ describe('Sales input', () => {
   it.each([
     { limit: '101' },
     { status: 'OPEN' },
+    { appointmentId: '' },
+    { appointmentId: [line.productId] },
     { customerId: '' },
     { customerId: 'invalid' },
     { customerId: [line.productId, line.productId] },

@@ -29,11 +29,12 @@ export function priceSale(
   lines: ProductLineDto[],
   products: LockedProduct[],
   discount: bigint,
+  servicePrice = 0n,
 ) {
   const byId = new Map(products.map((p) => [p.id, p]));
   if (byId.size !== lines.length)
     throw new NotFoundException('Produto não encontrado.');
-  let subtotal = 0n;
+  let subtotal = servicePrice;
   const items = lines.map(({ productId, quantity }) => {
     const product = byId.get(productId);
     if (!product) throw new NotFoundException('Produto não encontrado.');

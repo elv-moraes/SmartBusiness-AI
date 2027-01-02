@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Vínculo entre venda e atendimento — 01/01/2027
+## Último checkpoint — Contrato e cálculo da cobrança — 01/01/2027
+
+Na `feat/appointment-billing`, após [`3faed87`](https://github.com/elv-moraes/SmartBusiness-AI/commit/3faed877c5dac8bc4859af9f9d003e2218a520d0), este é o último checkpoint de código. `BillAppointmentDto` recebe desconto fixo e, opcionalmente, até 100 identificadores únicos de materiais. Reutiliza a validação de produtos extraída de Fornecedores. O DTO rejeita dados de cliente, preço, total ou quantidades enviados pelo solicitante. O cálculo soma o serviço em centavos antes de aplicar o desconto sobre o subtotal inteiro. A venda direta continua exigindo itens.
+
+Prettier, ESLint sem avisos nos arquivos alterados, `tsc --noEmit --incremental false` e `git diff --check` passaram. `npm test -- --runInBand 'sale|supplier'` passou nos 151 testes de 7 suítes. A rota de cobrança e a aplicação do filtro por atendimento ainda estão pendentes. Nenhum E2E novo foi executado neste passo.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/src/common/dto/product-ids.ts`, `backend/src/suppliers/dto/supplier.dto.ts`, `backend/src/sales/dto/sale.dto.ts`, `backend/src/sales/dto/sale.dto.spec.ts`, `backend/src/sales/sale-pricing.ts`, `backend/src/sales/sale-pricing.spec.ts`. Sem merge ou deploy.
+
+## Histórico — Vínculo entre venda e atendimento — 01/01/2027
 
 Na `feat/appointment-billing`, após [`3bba977`](https://github.com/elv-moraes/SmartBusiness-AI/commit/3bba9775fc4fc9e8e3df120f6374a9186c455fbc), este é o último checkpoint de código. A migration 18 é aditiva. Ela preserva vendas diretas, restringe a cobrança a um atendimento concluído da mesma empresa e cliente e limita a uma venda por atendimento. O banco confere o subtotal e os materiais selecionados, impede novo débito `SALE` e admite `SALE_RETURN` limitado ao consumo original no cancelamento.
 
@@ -332,7 +340,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na mesma branch, implementar o contrato HTTP e o cálculo de serviço com materiais opcionais pelo identificador do produto. Usar a mesma chave de criação das vendas diretas e o preço da reserva concluída.
+Na mesma branch, ligar o DTO ao controller e ao service de Vendas, validar o atendimento sob trava, proteger links e filtros de gestão, conferir a origem das baixas e testar reenvios.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
