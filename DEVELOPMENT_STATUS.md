@@ -2,7 +2,21 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão — Instalação limpa e atualização com dados da main — 01/01/2027
+## Último checkpoint — Revisão — Cobrança de atendimentos revisada e validada — 01/01/2027
+
+Na `feat/appointment-billing`, após [`945bed8`](https://github.com/elv-moraes/SmartBusiness-AI/commit/945bed8da87a4c8d3807a1cd298bd1a099a34cdf), a revisão da diferença entre a `main` (`5f1c5c6`) e a entrega inicial (`e2bd5a5`) foi concluída. Último commit de código e testes [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8). A revisão criou `backend/src/common/json-body.ts` e modificou oito arquivos, incluindo este registro. O [diff da branch](https://github.com/elv-moraes/SmartBusiness-AI/compare/main...feat/appointment-billing) inclui também o desenvolvimento original.
+
+**800 testes distintos passaram**, com 565 unitários em 38 suítes e 235 E2E em 13 suítes. O acréscimo desde a entrega inicial foi de seis testes unitários e nove E2E. Os ensaios extras, a base anterior e as repetições não entram nessa soma.
+
+- Corrigidos o registro indevido de uma cobrança padrão quando faltava um objeto JSON e os cancelamentos com motivos que o PostgreSQL não poderia preservar. Para cobrar apenas o serviço, enviar `{}` com `Content-Type: application/json`. Foram mantidos o cliente, o preço da reserva, a escolha explícita de materiais, a quantidade já consumida e o vínculo único inclusive depois de cancelar. A [especificação](docs/especificacoes/05-vendas.md) detalha a API. Pagamentos continuam separados.
+- Revisados o acesso por perfis e empresa, a chave compartilhada com vendas diretas, a ordem das travas e o vínculo com a baixa original. `npm run test:e2e -- --runInBand`, as execuções aleatórias (20270101 e 1801) e `--maxWorkers=2 --randomize --seed=1305` passaram nas quatro bases de regressão. Após a atualização com dados, os 235 E2E também passaram em série. Passaram separadamente as suítes de cobrança (25), Vendas com Agenda e isolamento (69), Vendas com Agenda, permissões e Clientes (81) e os unitários de Vendas e Fornecedores (170).
+- As quatro bases de regressão e as duas auxiliares passaram em `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`. Conferidos os 18 checksums, o proprietário e a RLS das 13 tabelas de negócio, seis políticas de Vendas, quatro gatilhos, privilégios mínimos, bloqueio do histórico de migrations, `btree_gist` 1.8 e duas restrições de exclusão da Agenda. As tabelas de negócio ficaram vazias. Servidor encerrado e bases, cópias, registros de teste e credenciais descartáveis removidos.
+- Os 165 arquivos rastreados do backend coincidem com a cópia limpa testada. Passaram `git diff --check main HEAD`, `git fsck --no-dangling --no-reflogs` e a conferência de 97 links relativos e 11 exemplos JSON antes do fechamento. Sem indícios de credenciais nos padrões verificados. Nenhuma mudança de dependências, schema ou migrations durante a revisão.
+- Produção sem alertas na auditoria. Persistem 11 alertas moderados nas dependências de desenvolvimento, os avisos de VM Modules e proxy, e a necessidade de avaliar o tempo de criação do índice e da chave estrangeira em uma base grande. Os testes foram locais. Não houve integração nem publicação.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`. Sem merge ou deploy.
+
+## Histórico — Revisão — Instalação limpa e atualização com dados da main — 01/01/2027
 
 Na `feat/appointment-billing`, após [`1e11dd1`](https://github.com/elv-moraes/SmartBusiness-AI/commit/1e11dd1f7a00d92145acc3fdf0d7634433abd9d8), último commit de código e testes, a verificação em cópia limpa passou com Node 24.24.0, npm 11.21.3, Prisma 7.10.1 e PostgreSQL 18.4 locais. Sem alterações de dependências. `npm ci --no-fund --no-audit --prefer-offline` instalou 863 pacotes. Passaram Prisma `format --check`, `validate` e `generate`, ESLint sem correções e com zero avisos, Prettier nos arquivos TypeScript da entrega, `tsc --noEmit --incremental false`, `npm run build` e `node --check dist/main.js`.
 
@@ -438,7 +452,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Concluir a rodada em paralelo após a atualização com dados, os recortes de regressão, os checksums, as permissões e a conferência do Git. Encerrar e limpar a instância local.
+Ao retomar, ler AGENTS.md e este registro e conferir o HEAD local e remoto da `feat/appointment-billing`. O item 12 da Fase 5 está revisado e pronto para avaliação do diff. Manter a branch separada e os checkpoints preventivos. O item 13, Pagamentos, permanece planejado. Não fazer merge nem deploy sem autorização específica.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
