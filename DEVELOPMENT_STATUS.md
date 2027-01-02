@@ -2,7 +2,13 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — revisão do PR #13 concluída em 01/01/2027
+## Integração de Fornecedores no PR #13 — 01/01/2027
+
+O responsável autorizou o merge do [PR #13](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) na `main` e a repetição das validações no commit integrado. A página do PR registra o resultado do merge. Consulte os [checkpoints posteriores à integração na branch de desenvolvimento](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md) para acompanhar a validação. Deploy fora do escopo.
+
+Antes da integração, a cópia local de `feat/suppliers` estava limpa em `7a5c695`, mesmo SHA do GitHub. Último commit de backend em `dfa46ea`. Apenas `DEVELOPMENT_STATUS.md` muda neste checkpoint preventivo. A base `22509d2` era ancestral da branch. Passaram `git status -sb`, `git log -1`, `git diff --check main HEAD`, `git diff --exit-code dfa46ea HEAD -- backend` e `git fsck --no-dangling --no-reflogs`. O GitHub informou que o PR era integrável, sem comentários ou revisões pendentes. Os 733 testes registrados abaixo correspondem à revisão anterior ao merge.
+
+## Histórico — revisão do PR #13 concluída em 01/01/2027
 
 O [PR #13 de Fornecedores](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) permanece aberto em rascunho na `feat/suppliers`, com base na `main` em `22509d2`. O último código da API está em `ac67be5` e o último commit do backend em [`dfa46ea`](https://github.com/elv-moraes/SmartBusiness-AI/commit/dfa46ea3534b392d9497e6c0271078347d73b505). Este checkpoint atualiza este registro, o [contrato de Fornecedores](docs/especificacoes/08-fornecedores.md) e o [guia de concorrência e RLS](docs/banco-de-dados/09-rls-fornecedores.md). Descrição do PR atualizada. Sem merge nem deploy.
 
@@ -282,7 +288,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Retomar em `feat/suppliers` lendo `AGENTS.md` e este registro. Conferir o estado local, o HEAD remoto, a base e eventuais novas revisões do PR #13. Não há correções conhecidas pendentes em Fornecedores. Preservar o rascunho até a decisão do responsável sobre a integração. A próxima entrega prevista no [roadmap](docs/02-roadmap-de-desenvolvimento.md) é vincular a cobrança de serviços ao atendimento concluído sem repetir as baixas de materiais. Não fazer merge nem deploy sem autorização explícita.
+Conferir o estado do PR #13 e os [resultados mais recentes](https://github.com/elv-moraes/SmartBusiness-AI/blob/feat/suppliers/DEVELOPMENT_STATUS.md). Verificar a árvore integrada, a instalação limpa, a qualidade, os testes, o isolamento e a atualização local de 16 para 17 migrations com dados de teste. Manter os checkpoints em `feat/suppliers`. Sem deploy.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
