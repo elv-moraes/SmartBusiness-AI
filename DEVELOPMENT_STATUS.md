@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Contrato e cálculo da cobrança — 01/01/2027
+## Último checkpoint — Cobrança pela API de Vendas — 01/01/2027
+
+Na `feat/appointment-billing`, após [`cd025e6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/cd025e627fa290f920549c963cfb3fbe584bf0e2), este é o último checkpoint de código. `POST /sales/appointments/:appointmentId` usa autenticação, acesso de gestão e a chave de criação das vendas. A transação bloqueia o atendimento, verifica conclusão e unicidade e recupera cliente, preço e quantidades. A venda não cria baixa. O comprovante mostra o serviço e os identificadores das baixas das peças cobradas. Apenas a gestão recebe os vínculos e filtra por `appointmentId`.
+
+Prettier, ESLint sem avisos nos arquivos desta etapa, `tsc --noEmit --incremental false` e `git diff --check` passaram. Em `npm test -- --runInBand sales` passaram 84 testes de 4 suítes. Em PostgreSQL, `npm run test:e2e -- --runInBand 'sales|appointments|permissions|customers'` passou nos 81 testes existentes de 4 suítes. O primeiro ensaio indicou consultas simultâneas na mesma conexão. Após rastrear com `node --trace-deprecation`, separei a leitura do serviço no mesmo tx e repeti os testes sem o aviso do driver. Permanece o aviso experimental do Jest. Os cenários HTTP da nova rota e SQL específico ainda não foram validados.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/src/sales/sale-order.ts`, `backend/src/sales/sales.service.ts`, `backend/src/sales/sales.controller.ts`, `backend/src/sales/sales.controller.spec.ts`, `backend/src/sales/sales.service.spec.ts`. Sem merge ou deploy.
+
+## Histórico — Contrato e cálculo da cobrança — 01/01/2027
 
 Na `feat/appointment-billing`, após [`3faed87`](https://github.com/elv-moraes/SmartBusiness-AI/commit/3faed877c5dac8bc4859af9f9d003e2218a520d0), este é o último checkpoint de código. `BillAppointmentDto` recebe desconto fixo e, opcionalmente, até 100 identificadores únicos de materiais. Reutiliza a validação de produtos extraída de Fornecedores. O DTO rejeita dados de cliente, preço, total ou quantidades enviados pelo solicitante. O cálculo soma o serviço em centavos antes de aplicar o desconto sobre o subtotal inteiro. A venda direta continua exigindo itens.
 
@@ -340,7 +348,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na mesma branch, ligar o DTO ao controller e ao service de Vendas, validar o atendimento sob trava, proteger links e filtros de gestão, conferir a origem das baixas e testar reenvios.
+Na mesma branch, exercitar a rota sobre PostgreSQL real com e sem peças, reenvios, cancelamentos e concorrência. Validar também os limites de acesso e as proteções SQL.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.

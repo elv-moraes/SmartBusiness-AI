@@ -7,6 +7,7 @@ import type { SalesService } from './sales.service';
 describe('SalesController', () => {
   const service = {
     create: jest.fn(),
+    billAppointment: jest.fn(),
     cancel: jest.fn(),
     findOne: jest.fn(),
     findAll: jest.fn(),
@@ -19,6 +20,21 @@ describe('SalesController', () => {
   const cancel = { reason: 'Duplicidade', returnedItems: [] };
   beforeEach(() => jest.clearAllMocks());
 
+  it('requires a key and forwards the appointment and signed actor', () => {
+    expect(() =>
+      controller.billAppointment(req, 'booking', undefined, {}),
+    ).toThrow(BadRequestException);
+    expect(service.billAppointment).not.toHaveBeenCalled();
+    void controller.billAppointment(req, 'booking', 'key', {
+      discount: '0.10',
+    });
+    expect(service.billAppointment).toHaveBeenCalledWith(
+      req.user,
+      'booking',
+      'key',
+      { discount: '0.10' },
+    );
+  });
   it('passes the authenticated company and author on both commands', () => {
     void controller.create(req, 'order', create);
     void controller.cancel(req, 'sale', 'cancel', cancel);

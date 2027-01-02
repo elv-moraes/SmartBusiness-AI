@@ -69,6 +69,51 @@ describe('Sales transactions', () => {
       items,
     );
   });
+  it('rechecks management rights before an appointment replay or filter', async () => {
+    tx.$queryRaw.mockResolvedValue([{ id: actor.sub, role: 'EMPLOYEE' }]);
+    await expect(
+      service.billAppointment(actor, 'booking', 'key', {}),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.findAll(actor, { appointmentId: 'booking', page: 1, limit: 20 }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(tx.sale.findFirst).not.toHaveBeenCalled();
+    expect(tx.sale.findMany).not.toHaveBeenCalled();
+  });
+
+  it('uses the locked terms and never requests a second stock debit', async () => {
+    const error = new Error('receipt failed');
+    tx.$queryRaw
+      .mockResolvedValueOnce([{ id: actor.sub, role: 'OWNER' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { customerId: 'customer', status: 'COMPLETED', price: '9.99' },
+      ]);
+    tx.sale.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(error);
+    tx.sale.create.mockResolvedValue({ id: 'sale' });
+    await expect(
+      service.billAppointment(actor, 'booking', 'key', { discount: '0.99' }),
+    ).rejects.toBe(error);
+    expect(tx.sale.create).toHaveBeenCalledWith({
+      data: {
+        companyId: 'tenant',
+        customerId: 'customer',
+        appointmentId: 'booking',
+        createdByUserId: 'actor',
+        subtotal: '9.99',
+        discount: '0.99',
+        total: '9.00',
+        idempotencyKey: 'key',
+      },
+      select: { id: true },
+    });
+    expect(withCompanyContext).toHaveBeenCalledTimes(1);
+    expect(tx.saleItem.createMany).not.toHaveBeenCalled();
+    expect(stock.recordSaleMovements).not.toHaveBeenCalled();
+  });
   it('checks current permissions before cancellation or replay', async () => {
     tx.$queryRaw.mockResolvedValueOnce([{ id: actor.sub, role: 'EMPLOYEE' }]);
     await expect(

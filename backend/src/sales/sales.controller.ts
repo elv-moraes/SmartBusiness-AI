@@ -17,7 +17,12 @@ import { manageAccess, readAccess } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { IdempotencyKeyPipe } from '../stock-movements/idempotency-key.pipe';
-import { CancelSaleDto, CreateSaleDto, ListSalesDto } from './dto/sale.dto';
+import {
+  BillAppointmentDto,
+  CancelSaleDto,
+  CreateSaleDto,
+  ListSalesDto,
+} from './dto/sale.dto';
 import { SalesService } from './sales.service';
 
 @UseGuards(AuthGuard, RolesGuard)
@@ -36,6 +41,24 @@ export class SalesController {
   ) {
     return this.sales.create(
       req.user,
+      new IdempotencyKeyPipe().transform(key),
+      dto,
+    );
+  }
+
+  @Post('appointments/:appointmentId')
+  @Header('Cache-Control', 'private, no-store')
+  @Roles(...manageAccess.roles)
+  billAppointment(
+    @Req() req: AuthenticatedRequest,
+    @Param('appointmentId', new ParseUUIDPipe({ version: '4' }))
+    appointmentId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() dto: BillAppointmentDto,
+  ) {
+    return this.sales.billAppointment(
+      req.user,
+      appointmentId,
       new IdempotencyKeyPipe().transform(key),
       dto,
     );
