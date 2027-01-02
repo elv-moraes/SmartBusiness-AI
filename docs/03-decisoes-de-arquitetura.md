@@ -208,7 +208,7 @@ Os [testes de permissões](../backend/test/permissions.e2e-spec.ts) exercitam as
 
 ## 10.8. Clientes e histórico de compras
 
-O cadastro admite homônimos e contatos compartilhados. A venda pode ficar sem identificação ou referenciar um cliente ativo da mesma empresa. A chave de idempotência considera esse vínculo. Desativar o cliente mantém o histórico e permite cancelar vendas anteriores. O [contrato de Clientes](especificacoes/06-clientes.md) detalha o resumo de compras concluídas.
+O cadastro admite homônimos e contatos compartilhados. A venda direta pode ficar sem identificação ou referenciar um cliente ativo da mesma empresa. A cobrança de serviço preserva o cliente do atendimento concluído. A chave de idempotência considera esse vínculo. Desativar o cliente mantém o histórico e permite cancelar vendas anteriores. O [contrato de Clientes](especificacoes/06-clientes.md) detalha o resumo de compras concluídas.
 
 O helper `withActor` permite verificar o acesso a campos individuais usando as mesmas permissões do token e da conta consultada na transação. Somente proprietários e gerentes podem acessar o cadastro, ver o vínculo ou filtrar por cliente. A venda não copia nome, dados de contato ou anotações do cadastro. Consulte as [políticas e restrições de Clientes](banco-de-dados/07-rls-clientes.md).
 
@@ -216,7 +216,7 @@ O helper `withActor` permite verificar o acesso a campos individuais usando as m
 
 O [catálogo e a agenda](especificacoes/07-servicos-e-agenda.md) usam os mesmos perfis de gestão de Clientes para reservar, remarcar ou encerrar atendimentos. Todos os membros ativos podem consultar o catálogo. A lista de profissionais inclui apenas o nome e o identificador de usuários ativos da empresa.
 
-Uma reserva guarda os termos do serviço. Remarcar exige a versão atual e mantém os termos. Duas [restrições de exclusão no PostgreSQL](banco-de-dados/08-rls-servicos-agenda.md) impedem que um cliente ou um profissional ocupe horários sobrepostos. A conclusão registra cada material e sua baixa na mesma transação. Cobranças futuras devem referenciar o atendimento e reutilizar essas baixas.
+Uma reserva guarda os termos do serviço. Remarcar exige a versão atual e mantém os termos. Duas [restrições de exclusão no PostgreSQL](banco-de-dados/08-rls-servicos-agenda.md) impedem que um cliente ou um profissional ocupe horários sobrepostos. A conclusão registra cada material e sua baixa na mesma transação. A cobrança referencia o atendimento concluído e reutiliza essas baixas.
 
 ## 10.10. Fornecedores
 
@@ -285,6 +285,12 @@ Tipos manuais: ENTRY, ADJUSTMENT_IN, ADJUSTMENT_OUT, LOSS e RETURN. A criação 
 Quando a venda identifica um cliente, o serviço valida a empresa e bloqueia o cadastro ativo com `FOR SHARE`. O serviço de Vendas bloqueia os produtos em ordem de UUID ao ler seus preços. A operação usa um único `TransactionClient` para persistir o comprovante interno, os itens, a baixa condicional e as movimentações. Falhas revertem toda a operação. Os cálculos usam centavos inteiros com `bigint` e os valores da API usam texto decimal.
 
 Cada empresa possui um espaço de chaves para vendas e outro para cancelamentos. A repetição do mesmo comando devolve a situação atual da venda. O cancelamento mantém o registro original e repõe somente as quantidades explicitamente devolvidas. O [contrato de Vendas](especificacoes/05-vendas.md) e as [regras do banco](banco-de-dados/06-rls-vendas.md) descrevem os limites desta etapa.
+
+## 13.3. Cobrança de atendimento concluído
+
+A cobrança usa a mesma entidade `Sale` da venda direta. O vínculo opcional e único por empresa com `Appointment` permite consultar o serviço pelo registro imutável da conclusão e incluir a compra uma vez nos indicadores do cliente. As duas rotas compartilham a chave de criação. O reenvio deve corresponder ao mesmo tipo de venda, atendimento, desconto e seleção de materiais.
+
+Depois de serializar a chave, Vendas bloqueia o atendimento e lê as baixas confirmadas na transação da Agenda. O servidor soma o preço acordado ao valor das peças selecionadas pelo operador. Para cada uma, a quantidade vem do consumo e o preço vem do catálogo no momento da cobrança. O cancelamento preserva o vínculo. Só as unidades cobradas e efetivamente devolvidas podem gerar `SALE_RETURN`. Pagamentos serão registrados em etapa própria.
 
 ---
 

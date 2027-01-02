@@ -198,7 +198,7 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 - ✅ Reservas e remarcações por cliente, profissional e horário, com prevenção de sobreposição
 - ✅ Conclusão e cancelamento com proteção contra reenvios
 - ✅ Baixa dos materiais utilizados na conclusão e vínculo com as movimentações de estoque
-- ✅ Identificadores de atendimento e das baixas disponíveis para futura cobrança e conciliação
+- ✅ Identificadores do atendimento e das baixas disponíveis para a cobrança e a futura conciliação
 
 ## 11. Fornecedores ✅
 
@@ -210,13 +210,13 @@ Escopo da [Issue #3](https://github.com/elv-moraes/SmartBusiness-AI/issues/3) co
 
 # Fase 5 — Vendas
 
-## 12. Vendas e itens da venda 🚧
+## 12. Vendas e itens da venda ✅
 
 - ✅ [Venda direta de produtos](especificacoes/05-vendas.md) com preço e nome preservados, quantidade, desconto fixo e total
-- ✅ Baixa automática e histórico por item em uma única transação
+- ✅ Baixa automática na venda direta e histórico por item na mesma transação
 - ✅ Cancelamento integral com motivo, autor e reposição somente dos itens devolvidos
 - ✅ Consulta por cliente, situação, produto e período, isolamento por empresa e proteção contra reenvios
-- ⏳ Inclusão de serviços e vínculo com atendimentos, sem duplicar saídas físicas já registradas
+- ✅ [Cobrança de atendimento concluído](especificacoes/05-vendas.md) pelo preço da reserva, com materiais opcionais e reaproveitamento das baixas originais
 
 ## 13. Pagamentos ⏳
 
@@ -408,4 +408,4 @@ A API já indica os produtos com estoque baixo ou esgotado. A pendência de aler
 
 Categorias, [Produtos](especificacoes/02-produtos.md) e [Movimentações manuais de estoque](especificacoes/03-movimentacoes-de-estoque.md) foram validados em banco local. A [Issue #5](https://github.com/elv-moraes/SmartBusiness-AI/issues/5) cobriu as cinco tabelas existentes à época. As [três tabelas de Vendas](banco-de-dados/06-rls-vendas.md), a [tabela de Clientes](banco-de-dados/07-rls-clientes.md), as [duas tabelas de Serviços e Agenda](banco-de-dados/08-rls-servicos-agenda.md) e as [duas tabelas de Fornecedores](banco-de-dados/09-rls-fornecedores.md) também usam RLS. Consulte [Isolamento de usuários, empresas e login](banco-de-dados/05-rls-usuarios-empresas.md) para ver os limites da proteção e os testes.
 
-A API da Fase 4 cobre Clientes, Serviços, Agenda e Fornecedores. A venda direta de produtos aceita um cliente da mesma empresa. O próximo passo previsto é vincular a cobrança de serviços aos atendimentos sem repetir a baixa de materiais. Pagamentos e conciliação financeira permanecem pendentes.
+A API da Fase 4 cobre Clientes, Serviços, Agenda e Fornecedores. A venda direta de produtos aceita um cliente da mesma empresa. O item 12 da Fase 5 inclui a cobrança por atendimento concluído sem nova baixa de materiais. O próximo item previsto é o 13, Pagamentos, com recebimentos parciais e cálculo do saldo em aberto. A conciliação financeira permanece pendente.

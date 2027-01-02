@@ -1,6 +1,6 @@
 # Modelo de domínio do Business AI
 
-Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A [venda direta de produtos](especificacoes/05-vendas.md) já está disponível. O [cadastro de clientes](especificacoes/06-clientes.md) já reúne o histórico de compras. A [agenda](especificacoes/07-servicos-e-agenda.md) organiza os atendimentos. O financeiro permanece em planejamento.
+Este modelo relaciona os registros usados na gestão e nas análises. O [roadmap](02-roadmap-de-desenvolvimento.md) registra o que já existe na API, incluindo empresas, usuários e catálogo. Os contratos de [produtos](especificacoes/02-produtos.md) e [movimentações de estoque](especificacoes/03-movimentacoes-de-estoque.md) detalham as regras atuais. A API de [Vendas](especificacoes/05-vendas.md) registra produtos e cobra atendimentos concluídos. O [cadastro de clientes](especificacoes/06-clientes.md) já reúne o histórico de compras. A [agenda](especificacoes/07-servicos-e-agenda.md) organiza os atendimentos. O financeiro permanece em planejamento.
 
 ## Empresa e usuário
 
@@ -26,13 +26,13 @@ A reserva preserva o preço, o nome e a duração acordados. O profissional é u
 
 Cada item de uma venda direta guarda o produto, nome, quantidade e preço unitário na data da operação. O desconto fixo se aplica ao subtotal. O histórico mantém os valores originais mesmo que o catálogo mude. O cancelamento registra motivo e autor.
 
-Uma futura venda poderá reunir produtos e serviços.
+Um atendimento concluído pode originar uma única venda. O cliente, o nome do serviço, a duração e o preço vêm do atendimento. Por padrão, a cobrança inclui só o preço do serviço. A gestão pode selecionar os materiais cobrados à parte. A venda registra o nome e o preço de catálogo de cada peça nesse momento e usa a quantidade inteira consumida.
 
-Se a mesma peça aparecer no atendimento e na cobrança, o sistema deverá vincular ambos ao mesmo consumo. Ao faturar, somente os itens físicos ainda sem baixa geram uma saída. Em caso de cancelamento, apenas o material que efetivamente voltou ao estoque gera uma movimentação de retorno vinculada à saída original.
+A peça no comprovante referencia a mesma baixa `SERVICE_USAGE` da Agenda. O cancelamento mantém o atendimento concluído e preserva o vínculo com a venda cancelada. Apenas as unidades cobradas à parte que voltaram fisicamente ao estoque geram `SALE_RETURN`.
 
 ## Pagamentos e movimentações financeiras
 
-Um atendimento faturado e a venda que o representa compartilham uma única cobrança. Ela pode receber vários pagamentos em dinheiro, PIX, cartão ou transferência. Cada recebimento confirmado reduz o saldo em aberto e gera uma única entrada de caixa. O valor restante aparece em contas a receber. As despesas futuras alimentam contas a pagar.
+Um atendimento faturado e a venda que o representa compartilham uma única cobrança. Na etapa planejada de Pagamentos, a venda poderá receber vários pagamentos em dinheiro, PIX, cartão ou transferência. Cada recebimento confirmado reduz o saldo em aberto e gera uma única entrada de caixa. O valor restante aparece em contas a receber. As despesas futuras alimentam contas a pagar.
 
 Se a cobrança de R$ 200 receber R$ 80 hoje e R$ 120 amanhã, o negócio registra uma operação de R$ 200 e duas entradas de caixa em datas distintas. Repetir a confirmação do mesmo pagamento deve preservar os valores já registrados.
 

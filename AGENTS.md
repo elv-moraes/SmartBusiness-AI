@@ -9,7 +9,7 @@
 - O backend usa NestJS + TypeScript.
 - O banco de dados usa PostgreSQL + Prisma.
 - O frontend planejado usa React + TypeScript + Vite + Tailwind CSS.
-- O primeiro fluxo da Fase 5 cobre vendas diretas de produtos. A Fase 4 inclui Clientes, Serviços, Agenda e Fornecedores.
+- A Fase 5 cobre vendas diretas de produtos e cobrança de atendimentos concluídos. A Fase 4 inclui Clientes, Serviços, Agenda e Fornecedores.
 - Os módulos de categorias e produtos estão concluídos, com RLS local validado em ambas as tabelas.
 - A API já consulta estoque baixo em `GET /stock-alerts` para produtos ativos com mínimo positivo. A pendência de alertas se refere ao envio automático de avisos.
 - Produtos usa preços decimais em strings na API, vínculo composto com categoria, optimistic locking por version e desativação por isActive.
@@ -20,8 +20,9 @@
 - Clientes usa versão para edições e desativação por `isActive`. Apenas OWNER e MANAGER podem consultar e editar cadastros, filtrar vendas por cliente e ver o `customerId` opcional da venda. Manter contatos e anotações fora dos comprovantes. Compras canceladas ficam fora dos indicadores.
 - Fornecedores exige OWNER ou MANAGER em todas as rotas. Contatos e vínculos com produtos compartilham uma versão. Manter as chaves compostas por empresa, a regra de alerta compartilhada e a separação entre cadastro, compra e movimentação de estoque.
 - O catálogo de serviços usa preços decimais e duração em minutos. OWNER e MANAGER operam a agenda. EMPLOYEE pode consultar o catálogo. Preservar o preço, a duração e o nome contratados em remarcações.
-- Reservas e encerramentos exigem Idempotency-Key. A agenda usa intervalos semiabertos e exclusão por cliente e profissional no PostgreSQL com `btree_gist`. Somente a conclusão pode registrar `SERVICE_USAGE`, na mesma transação do atendimento. Uma cobrança futura deve reutilizar as baixas registradas.
-- Pagamentos, cobrança de atendimentos e envio automático de alertas continuam pendentes. Uma venda não implica recebimento.
+- Reservas e encerramentos exigem Idempotency-Key. A agenda usa intervalos semiabertos e exclusão por cliente e profissional no PostgreSQL com `btree_gist`. Somente a conclusão pode registrar `SERVICE_USAGE`, na mesma transação do atendimento. A cobrança reutiliza as baixas registradas.
+- Em Vendas, OWNER e MANAGER podem cobrar uma única vez por atendimento concluído, ver e filtrar por `appointmentId`. Preservar o cliente e os termos da reserva, a chave de criação compartilhada com a venda direta e o vínculo após cancelamento. Usar as quantidades de `SERVICE_USAGE` das peças selecionadas e seus preços de catálogo na cobrança. Nunca lançar outra baixa para essas peças.
+- Pagamentos e envio automático de alertas continuam pendentes. Uma venda não implica recebimento.
 
 ## Regras de Arquitetura e Segurança
 

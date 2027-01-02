@@ -2,7 +2,19 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Contrato da API e validação integral — 01/01/2027
+## Último checkpoint — Fase 5, cobrança de atendimentos pronta para revisão — 01/01/2027
+
+Na `feat/appointment-billing`, após [`718197b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/718197b015f77623b8a5e621df0b164d2753a07a), a entrega do item 12 está pronta para revisão. Base `main` em `5f1c5c6`. Último commit de código e testes [`854a56b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/854a56b0cd72a21850e98b73a2479566142451b9). A alteração completa tem 4 arquivos novos e 22 modificados. Esta etapa atualiza o contexto do projeto, o roadmap, a arquitetura e o modelo de domínio.
+
+**785 testes distintos passaram** em cópia limpa, com 559 unitários e 226 E2E. A [especificação de Vendas](docs/especificacoes/05-vendas.md) descreve `POST /sales/appointments/:appointmentId`. O preço vem da reserva. A gestão escolhe as peças cobradas à parte, pelo preço de catálogo da cobrança e pela quantidade já consumida. O cancelamento mantém o vínculo único e permite devolver somente as unidades cobradas que retornaram de fato. A cobrança não registra pagamento. Conferir as decisões sobre peças incluídas e cancelamento antes de uma futura integração.
+
+- Em quatro bases PostgreSQL 18.4, conferidos os 18 checksums e a conclusão das migrations, as 13 tabelas de negócio vazias com RLS e proprietário correto, as seis políticas de Vendas, os quatro gatilhos de integridade verificados e os privilégios de leitura e inserção do runtime. A API não tem execução direta das funções nem acesso ao histórico do Prisma. Preservados `btree_gist` 1.8 e as duas exclusões da Agenda. O servidor foi encerrado e os bancos, arquivos de teste externos ao repositório e segredos temporários foram removidos.
+- `git diff --check main`, `git diff --exit-code 854a56b -- backend` e `git fsck --no-dangling --no-reflogs` passaram. Os 164 arquivos rastreados do backend correspondem à cópia validada. Sem alterações em dependências ou migrations anteriores. Conferidos 96 links relativos e 11 exemplos JSON em 12 arquivos Markdown antes do registro final. Sem indícios de credenciais nos padrões verificados.
+- Auditoria de produção sem alertas. Permanecem 11 alertas moderados nas ferramentas de desenvolvimento, o aviso experimental do Jest e o aviso de configuração de proxy do npm. Antes de usar em base grande, avaliar a janela para o índice único e a validação da chave estrangeira. Nenhuma ação em produção.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`, `README.md`, `AGENTS.md`, `docs/02-roadmap-de-desenvolvimento.md`, `docs/03-decisoes-de-arquitetura.md`, `docs/04-modelo-de-dominio.md`. Sem merge ou deploy.
+
+## Histórico — Contrato da API e validação integral — 01/01/2027
 
 Na `feat/appointment-billing`, após [`854a56b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/854a56b0cd72a21850e98b73a2479566142451b9), último commit de código, documentei o fluxo da Agenda até o comprovante, os materiais opcionais, os indicadores do cliente e as regras de cancelamento e de integridade no PostgreSQL. Conferidos 41 links relativos e 11 exemplos JSON em sete arquivos Markdown incluindo o registro. `git diff --check main` passou.
 
@@ -383,7 +395,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Atualizar README, arquitetura, modelo, roadmap e contexto de AGENTS.md. Revisar as proteções do banco, os arquivos e o estado remoto antes do encerramento.
+Ao retomar, ler AGENTS.md e este arquivo, verificar o Git e o último SHA remoto da `feat/appointment-billing`. A entrega está pronta para revisão da diferença em relação à `main`, em especial da regra de uma única venda por atendimento mesmo após cancelamento. O próximo item do roadmap é 13, Pagamentos, ainda fora desta entrega. Manter os checkpoints na branch de desenvolvimento. Não fazer merge nem deploy sem autorização específica.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
