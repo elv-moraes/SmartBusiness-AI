@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Fase 5, início da cobrança de atendimentos — 01/01/2027
+## Último checkpoint — Vínculo entre venda e atendimento — 01/01/2027
+
+Na `feat/appointment-billing`, após [`3bba977`](https://github.com/elv-moraes/SmartBusiness-AI/commit/3bba9775fc4fc9e8e3df120f6374a9186c455fbc), este é o último checkpoint de código. A migration 18 é aditiva. Ela preserva vendas diretas, restringe a cobrança a um atendimento concluído da mesma empresa e cliente e limita a uma venda por atendimento. O banco confere o subtotal e os materiais selecionados, impede novo débito `SALE` e admite `SALE_RETURN` limitado ao consumo original no cancelamento.
+
+Antes de criar a migration executei `prisma format`, `prisma validate`, `prisma generate` e `prisma migrate diff --script` contra a base local das 17 migrations. Em PostgreSQL 18 isolado, com papéis distintos, `prisma migrate deploy`, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` passaram tanto na atualização como na instalação limpa. Apenas bancos locais de teste receberam SQL. Na base nova, `npm run test:e2e -- --runInBand 'sales|appointments|tenant-rls'` passou nos 69 testes existentes das três suítes. `git diff --check` limpo. Ainda faltam a rota e os testes específicos das restrições, da concorrência e do retorno físico.
+
+Arquivos deste checkpoint: `DEVELOPMENT_STATUS.md`, `backend/prisma/schema.prisma`, `backend/prisma/migrations/20270101230000_appointment_billing/migration.sql`. Sem merge ou deploy.
+
+## Histórico — Fase 5, início da cobrança de atendimentos — 01/01/2027
 
 A branch `feat/appointment-billing` nasceu da `main` em `5f1c5c6`, último commit de código. Recuperei de [`ab20a5b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/ab20a5b7aa742d34e2f09b22b530a9328cffc7f6) o histórico de validação da integração de Fornecedores. Somente `DEVELOPMENT_STATUS.md` mudou aqui. A autorização cobre os checkpoints nesta branch. Sem merge ou deploy.
 
@@ -324,7 +332,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na `feat/appointment-billing`, revisar as restrições de Vendas e Agenda, preparar uma base local com as 17 migrations da main, modelar o vínculo de venda por atendimento e validar e formatar o schema antes da migration.
+Na mesma branch, implementar o contrato HTTP e o cálculo de serviço com materiais opcionais pelo identificador do produto. Usar a mesma chave de criação das vendas diretas e o preço da reserva concluída.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
