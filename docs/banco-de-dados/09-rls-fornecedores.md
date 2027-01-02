@@ -17,7 +17,9 @@ As políticas comparam a empresa a `NULLIF(current_setting('app.company_id', tru
 
 ## Edições simultâneas
 
-O serviço usa `withActor` e um único cliente transacional. A atualização por empresa, identificador e versão reserva a linha do fornecedor antes de editar seus vínculos. Só uma escrita concorrente com a mesma versão pode vencer. As inclusões consultam produtos em ordem de UUID com `FOR SHARE`, verificando a atividade após aguardar uma desativação concorrente. O serviço compara as quantidades inseridas e removidas aos lotes solicitados e reverte a transação inteira em caso de divergência.
+O serviço usa `withActor` e um único cliente transacional. Nas escritas, a consulta da conta usa `FOR SHARE` em `READ COMMITTED`. Se outra transação já estiver alterando essa conta, a escrita aguarda o resultado antes de autorizar a edição. Após a confirmação de uma desativação, a API responde 401. Se o gerente passar a `EMPLOYEE`, responde 403. Nos dois casos, o cadastro, os vínculos e a versão permanecem intactos.
+
+A atualização por empresa, identificador e versão reserva a linha do fornecedor antes de editar seus vínculos. Só uma escrita concorrente com a mesma versão pode vencer. As inclusões consultam produtos em ordem de UUID com `FOR SHARE`, verificando a atividade após aguardar uma desativação concorrente. O serviço compara as quantidades inseridas e removidas aos lotes solicitados e reverte a transação inteira em caso de divergência.
 
 A leitura das páginas e das contagens ocorre em uma única transação `REPEATABLE READ` por requisição. A lista de produtos inclui a versão do fornecedor nesse mesmo instante. Não há atualização de quantidade, preço ou versão do produto.
 

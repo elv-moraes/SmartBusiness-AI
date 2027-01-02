@@ -40,7 +40,9 @@ Na edição, omitir um campo o preserva. Use `null` para limpar e-mail, telefone
 }
 ```
 
-Cada lista aceita até 100 UUIDs v4 distintos. As listas de edição, quando presentes, precisam ter pelo menos um item. Um produto só pode aparecer uma vez no pedido, mesmo com diferença de maiúsculas. O limite vale por lista, sem limitar o catálogo total. Os demais vínculos permanecem intactos. O cadastro e o conjunto de vínculos compartilham a versão, que avança uma vez por edição aceita. Um erro desfaz o pedido inteiro.
+Cada lista aceita até 100 UUIDs v4 distintos. As listas de edição, quando presentes, precisam ter pelo menos um item. Um produto só pode aparecer uma vez no pedido, mesmo com diferença de maiúsculas. O limite vale por lista. Se a lista exceder 100 itens, a API retorna 400 e informa o excesso antes de verificar os UUIDs e as duplicatas dessa lista.
+
+Para associar 101 produtos, cadastre o fornecedor com 100 e envie o último em `addProductIds` com a versão devolvida pelo cadastro. Os demais vínculos permanecem intactos. O cadastro e o conjunto de vínculos compartilham a versão, que avança uma vez por edição aceita. Um erro desfaz o pedido inteiro.
 
 O fornecedor começa ativo. Para desativar, envie `isActive: false` com a versão. Desativar um produto ou fornecedor preserva os vínculos existentes. É possível removê-los mesmo com uma das partes inativa. Novos vínculos exigem produto ativo e fornecedor ativo ao fim da edição. É permitido reativar e incluir produtos no mesmo pedido. Não há exclusão de cadastro pela API.
 

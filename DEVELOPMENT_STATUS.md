@@ -2,6 +2,27 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Último checkpoint — revisão do PR #13 concluída em 01/01/2027
+
+O [PR #13 de Fornecedores](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) permanece aberto em rascunho na `feat/suppliers`, com base na `main` em `22509d2`. O último código da API está em `ac67be5` e o último commit do backend em [`dfa46ea`](https://github.com/elv-moraes/SmartBusiness-AI/commit/dfa46ea3534b392d9497e6c0271078347d73b505). Este checkpoint atualiza este registro, o [contrato de Fornecedores](docs/especificacoes/08-fornecedores.md) e o [guia de concorrência e RLS](docs/banco-de-dados/09-rls-fornecedores.md). Descrição do PR atualizada. Sem merge nem deploy.
+
+**733 testes distintos aprovados** em cópia limpa de `dfa46ea`, sendo 523 unitários e 210 E2E. São seis testes a mais que na abertura do PR e 101 a mais que na base. As repetições não entram na contagem.
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm ci`, `npm ls --all`, `npm ci --omit=dev` com e sem scripts, `npm ls --omit=dev --all` | 863 pacotes na instalação completa e 284 na reduzida. Node.js 24.24.0 e npm 11.21.3. Argon2 aceitou a senha sintética correta e recusou a incorreta. |
+| `prisma format`, `validate`, `generate`, `migrate deploy` apenas nos bancos locais, `migrate dev` em banco novo, `migrate status` e `migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | Prisma 7.10.1. Instalação nova e atualização de 16 para 17 migrations aprovadas. PostgreSQL 18.4 com `btree_gist` 1.8. As quatro bases passaram sem diferenças estruturais. |
+| Prettier nos 17 arquivos TS do PR, ESLint sem correções, `npm run lint -- --max-warnings=0`, `tsc --noEmit --incremental false` com as duas configurações, `npm run build` e `node --check dist/main.js` | Aprovados. Sem mudanças em fontes, testes, cliente gerado ou schema. Build sem credenciais. |
+| `npm test -- --runInBand` com e sem `--randomize --showSeed --seed=130127` | 523 testes em 38 suítes, sem configuração externa do banco ou JWT. |
+| `npm run test:e2e -- --runInBand` nos bancos novo e atualizado, ordem aleatória com semente 20270101, `--maxWorkers=2` e execução com semente 130127 no banco em Katmandu com `REPEATABLE READ` e processo em Fortaleza | 210 testes em 12 suítes em cada execução. |
+| `npm run test:cov` com todos os unitários e coleta restrita a Fornecedores, DTO compartilhado de contatos e filtro de alertas | 150/150 linhas, 164/164 instruções, 40/40 funções e 77/84 ramificações. |
+
+O ensaio com `npm run start:prod` local usou apenas a conta de runtime. Na versão da main, o login, o produto e a entrada de cinco unidades antecederam a atualização. Após a migration, o produto e a movimentação coincidiram com os originais. O reenvio preservou as cinco unidades. Conferidos também saúde da API, cabeçalhos, CORS, autenticação, isolamento entre empresas, filtro de reposição e paginação. Com 101 produtos vinculados em dois lotes, remover 100 preservou o último e avançou a versão para 3. A inicialização sem a configuração obrigatória foi recusada.
+
+As quatro bases passaram na conferência dos 17 checksums, RLS e proprietário das 13 tabelas, seis políticas de Fornecedores, privilégios e acesso negado ao histórico de migrations. As tabelas de negócio ficaram vazias e o PostgreSQL de teste foi encerrado. Nos 29 arquivos do PR, foram conferidos 81 links relativos e dois exemplos JSON. Não foram identificados padrões de credenciais reais nas verificações executadas. `git diff --check main HEAD` e `git fsck --no-dangling --no-reflogs` passaram. O GitHub não listou execuções de Actions de push ou PR nem verificações de status para `dfa46ea`.
+
+A auditoria das dependências de produção não encontrou alertas. Permanecem os 11 alertas moderados de desenvolvimento, o aviso experimental de VM Modules e o requisito de `btree_gist`. A integração do PR depende do responsável.
+
 ## Fornecedores — testes unitários sem credenciais externas — 01/01/2027
 
 Na `feat/suppliers`, última alteração de API em `ac67be5` e dos testes HTTP em [`88b0b83`](https://github.com/elv-moraes/SmartBusiness-AI/commit/88b0b831e7bbb54c8387603af6e32b88f5a3fabf). Alterados apenas `backend/src/app.module.spec.ts` e este registro. O teste de compilação do módulo passou a fornecer uma configuração local em memória, sem senha, com chave efêmera e sem modificar o ambiente do processo. O teste confere o provedor JWT e o método de contexto da empresa no cliente Prisma. A configuração da aplicação em execução permanece obrigatória.
@@ -261,7 +282,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na `feat/suppliers`, concluir a validação em cópia limpa deste checkpoint. Conferir a atualização de 16 para 17 migrations com dados de teste, a inicialização com e sem dependências de desenvolvimento e os resultados completos. Atualizar o PR #13 mantendo o rascunho. Sem merge nem deploy.
+Retomar em `feat/suppliers` lendo `AGENTS.md` e este registro. Conferir o estado local, o HEAD remoto, a base e eventuais novas revisões do PR #13. Não há correções conhecidas pendentes em Fornecedores. Preservar o rascunho até a decisão do responsável sobre a integração. A próxima entrega prevista no [roadmap](docs/02-roadmap-de-desenvolvimento.md) é vincular a cobrança de serviços ao atendimento concluído sem repetir as baixas de materiais. Não fazer merge nem deploy sem autorização explícita.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
