@@ -2,6 +2,16 @@
 
 Atualizado em 01/01/2027 na branch `feat/suppliers` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
+## Último checkpoint — PR #13 integrado e validado na main — 01/01/2027
+
+O [PR #13 de Fornecedores](https://github.com/elv-moraes/SmartBusiness-AI/pull/13) foi integrado por squash na `main` em [`5f1c5c6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/5f1c5c6f6e0e01932a694e015cb7343e282fa958), último commit de código. O GitHub confirma o merge e a assinatura. O [diff da integração](https://github.com/elv-moraes/SmartBusiness-AI/pull/13/files) tem 14 arquivos novos e 15 modificados. Os checkpoints após o merge alteraram somente `DEVELOPMENT_STATUS.md` na `feat/suppliers`. Nenhum deploy foi realizado.
+
+**733 testes distintos passaram na main**, com [523 unitários](https://github.com/elv-moraes/SmartBusiness-AI/commit/c73eb532af9d7a6f2ee402cd93523d8d02865a3c) e [210 E2E](https://github.com/elv-moraes/SmartBusiness-AI/commit/9f27c23debf7184b68da59d6f2e671ebdb5a76ea). Os resultados foram obtidos em cópias limpas do commit integrado. As repetições e os testes da base anterior ficam fora da soma. Os comandos de instalação, lint, build, cobertura, auditoria e testes estão nos dois checkpoints a seguir.
+
+- As quatro bases locais passaram em `prisma migrate status` e `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`. Conferidos os 17 checksums e a conclusão das migrations, a propriedade e o isolamento por RLS das 13 tabelas, as seis políticas de Fornecedores, as permissões por coluna, `btree_gist` 1.8 e as duas restrições de exclusão da agenda. A conta da API recebeu 42501 ao consultar o histórico de migrations. Todas as tabelas de negócio ficaram vazias ao fim dos testes. O servidor local foi encerrado e as bases, credenciais e cópias temporárias desta validação foram removidas.
+- Conferidos os 190 arquivos rastreados da cópia testada contra `5f1c5c6`. Nos 29 arquivos da integração, 80 links relativos e dois exemplos JSON válidos, sem indícios de credenciais reais nos padrões verificados. `git diff --check 22509d2 main`, `git diff --exit-code dbb2943 main` e `git fsck --no-dangling --no-reflogs` passaram.
+- O GitHub não listou execuções de Actions de push ou PR nem verificações de status no SHA integrado. A auditoria de produção não encontrou alertas. Permanecem 11 alertas moderados de desenvolvimento, o aviso experimental de VM Modules no Jest e a necessidade de `btree_gist` em uma implantação futura.
+
 ## Validação da main — PostgreSQL, HTTP e regressão — 01/01/2027
 
 Na `main` em [`5f1c5c6`](https://github.com/elv-moraes/SmartBusiness-AI/commit/5f1c5c6f6e0e01932a694e015cb7343e282fa958), último commit de código, passaram **210 testes E2E em 12 suítes** tanto na instalação nova quanto na base atualizada. O total com os [523 unitários](https://github.com/elv-moraes/SmartBusiness-AI/commit/c73eb532af9d7a6f2ee402cd93523d8d02865a3c) é de **733 testes distintos**. Na `feat/suppliers`, este checkpoint modifica somente `DEVELOPMENT_STATUS.md`. Sem deploy.
@@ -306,7 +316,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Na branch `feat/suppliers`, conferir os checksums e as permissões das quatro bases temporárias, a limpeza das empresas de teste, a documentação e as referências finais do GitHub. Encerrar o ambiente de validação e registrar a conclusão. Sem deploy.
+Ao retomar, ler `AGENTS.md` e este registro, conferir `git status --short --branch`, `git log -1` e os SHAs remotos. A integração do PR #13 e as validações estão concluídas. Para a próxima entrega autorizada, partir da `main` atualizada em nova branch, preservando os checkpoints. O [roadmap](docs/02-roadmap-de-desenvolvimento.md) prevê vincular a cobrança de serviços aos atendimentos concluídos sem repetir a baixa dos materiais. Nenhum deploy está autorizado.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
