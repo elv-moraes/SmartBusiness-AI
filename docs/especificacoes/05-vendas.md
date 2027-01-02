@@ -64,7 +64,7 @@ O retorno 201 inclui `service` com `name`, `durationMinutes` e `price`. A lista 
 
 ## Cancelar
 
-O cancelamento é integral. Informe o motivo com 2 a 500 caracteres após remover espaços nas extremidades. Confirme quais produtos efetivamente voltaram, mesmo quando a lista estiver vazia. Por exemplo, se apenas uma unidade do primeiro item voltou à loja, envie ao endpoint de cancelamento o seguinte corpo.
+O cancelamento é integral. Informe o motivo com 2 a 500 pontos de código Unicode após remover espaços nas extremidades. A API rejeita o caractere nulo e sequências Unicode inválidas antes de repor qualquer item. Confirme quais produtos efetivamente voltaram, mesmo quando a lista estiver vazia. Por exemplo, se apenas uma unidade do primeiro item voltou à loja, envie ao endpoint de cancelamento o seguinte corpo.
 
 ```json
 {

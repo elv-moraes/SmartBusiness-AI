@@ -104,14 +104,26 @@ describe('Sales input', () => {
       BadRequestException,
     );
   });
-  it.each([' ', null, 'x'.repeat(501), 'x\0y'])(
-    'rejects invalid cancellation reason %#',
-    async (reason) => {
-      await expect(cancel({ reason, returnedItems: [] })).rejects.toThrow(
-        BadRequestException,
-      );
-    },
-  );
+  it('accepts exactly 500 Unicode code points after trimming', async () => {
+    const reason = '😀'.repeat(498) + '⚙\uFE0F';
+    await expect(
+      cancel({ reason: ' ' + reason + ' ', returnedItems: [] }),
+    ).resolves.toMatchObject({ reason });
+  });
+  it.each([
+    ' ',
+    null,
+    'x'.repeat(501),
+    'x\0y',
+    'x\ud800y',
+    'x\udc00y',
+    'x'.repeat(499) + '⚙\uFE0F',
+    '😀',
+  ])('rejects invalid cancellation reason %#', async (reason) => {
+    await expect(cancel({ reason, returnedItems: [] })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
   it.each([
     { limit: '101' },
     { status: 'OPEN' },

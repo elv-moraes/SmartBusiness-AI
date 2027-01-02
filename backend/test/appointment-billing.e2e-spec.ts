@@ -357,6 +357,39 @@ describe('Appointment billing on PostgreSQL', () => {
     await summary(0, '0.00');
   });
 
+  it('preserves the cancellation key and stock when the reason cannot round-trip', async () => {
+    const p = await product();
+    await complete([line(p)]);
+    const sale = identifier(
+      await bill({ materialProductIds: [p] }).expect(201),
+    );
+    const before = await ledger(),
+      key = id();
+    const undo = (reason: string) =>
+      post(
+        '/sales/' + sale + '/cancel',
+        { reason, returnedItems: [line(p)] },
+        key,
+      );
+    await undo('X\ud800Y').expect(400);
+    await undo('x'.repeat(499) + '⚙\uFE0F').expect(400);
+    expect(await ledger()).toEqual(before);
+    await summary(1, '47.95');
+    const reason = 'Devolução ⚙\uFE0F'.padEnd(500, 'x');
+    const first = await undo(reason).expect(201);
+    expect(first.body).toMatchObject({
+      cancellation: { reason },
+      status: 'CANCELLED',
+    });
+    expect((await undo(reason).expect(201)).body).toEqual(first.body);
+    const after = await ledger();
+    expect(
+      after.movements.filter((m) => m.type === 'SALE_RETURN'),
+    ).toHaveLength(1);
+    expect(after.balances[0].stockQuantity).toBe(2);
+    await summary(0, '0.00');
+  });
+
   it('protects the service-only default, including supplies that were already consumed', async () => {
     const p = await product();
     await complete([line(p)]);

@@ -9,8 +9,6 @@ import {
   IsString,
   IsUUID,
   Matches,
-  MaxLength,
-  MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -49,9 +47,11 @@ export class CreateSaleDto extends DiscountDto {
 export class CancelSaleDto {
   @Transform(trimString)
   @IsString()
-  @MinLength(2)
-  @MaxLength(500)
-  @Matches(/^[^\0]*$/)
+  // PostgreSQL counts Unicode code points, including variation selectors.
+  // A lone surrogate would be replaced on write and fail an identical retry.
+  @Matches(/^[^\0\p{Cs}]{2,500}$/u, {
+    message: 'O motivo deve ter de 2 a 500 caracteres Unicode válidos.',
+  })
   reason: string;
 
   // An empty list explicitly means that no goods came back.

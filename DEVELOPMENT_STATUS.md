@@ -2,7 +2,15 @@
 
 Atualizado em 01/01/2027 na branch `feat/appointment-billing` de `elv-moraes/SmartBusiness-AI`. Consultar também o [protocolo de trabalho](AGENTS.md).
 
-## Último checkpoint — Revisão — Entrada explícita para cobrar — 01/01/2027
+## Último checkpoint — Revisão — Cancelamento reprodutível com Unicode — 01/01/2027
+
+Na `feat/appointment-billing`, após [`bd0779b`](https://github.com/elv-moraes/SmartBusiness-AI/commit/bd0779b7c047078a2dbe97da6fb95983ac288801), este checkpoint de código corrige o motivo de cancelamento tanto em cobranças quanto em vendas diretas. A versão anterior aceitava sequências Unicode que o banco não conseguia reproduzir. Também aceitava 501 pontos de código no campo de 500 quando havia seletor de apresentação. O DTO agora conta pontos de código, rejeita sequências inválidas e mantém acentos e emojis válidos sem alterar o conteúdo após remover espaços nas extremidades.
+
+Prettier, ESLint com zero avisos nos arquivos da etapa, `tsc --noEmit --incremental false` e `git diff --check` passaram. `npm test -- --runInBand sales` passou em 100 unitários. `npm run test:e2e -- --runInBand 'sales|appointment-billing'` passou nos 54 E2E. No cenário novo, dois pedidos inválidos mantiveram a venda, o saldo e a chave disponíveis. O motivo válido de 500 pontos de código permitiu reenvio idêntico com um único retorno físico.
+
+Este checkpoint altera `DEVELOPMENT_STATUS.md`, `backend/src/sales/dto/sale.dto.ts`, `backend/src/sales/dto/sale.dto.spec.ts`, `backend/test/appointment-billing.e2e-spec.ts`, `docs/especificacoes/05-vendas.md`. Sem merge ou deploy.
+
+## Histórico — Revisão — Entrada explícita para cobrar — 01/01/2027
 
 Na `feat/appointment-billing`, após [`f2d798c`](https://github.com/elv-moraes/SmartBusiness-AI/commit/f2d798c914f9ed5c8db4737b1c15dd4da1e6820a), este é o checkpoint de código que impede o registro involuntário de uma cobrança com os valores padrão. O controller exige entrada JSON com dados recebidos, além do DTO e da chave. Um objeto `{}` continua permitindo cobrar o serviço sem materiais. A suíte confirma 400 para corpo ausente, vazio (normal e em blocos), texto e formulário. Cada recusa conserva o resumo do cliente e permite usar a mesma chave na requisição válida.
 
@@ -411,7 +419,7 @@ No ensaio de atualização, a versão de `main` criou os dados sintéticos. Apó
 
 ## Próxima ação exata
 
-Corrigir a validação do motivo de cancelamento antes de gravar devoluções. Provar que a recusa não altera saldo, venda ou chave e que caracteres Unicode válidos preservam o reenvio. Reexaminar os formatos de entrada e as travas antes da regressão integral.
+Concluir a revisão dos formatos de cobrança, da concorrência e das restrições. Repetir qualificação da instalação, testes, atualização da main com dados, auditorias e verificação de isolamento.
 
 ## Protocolo permanente obrigatório
 - Dividir tarefas em etapas pequenas e verificáveis.
